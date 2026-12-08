@@ -8,7 +8,7 @@ for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:39
   await page.goto('/')
   await expect(page.getByRole('heading',{name:'Seus clientes, em um só lugar.'})).toBeVisible()
   await expect(page.getByLabel('Prévia ilustrativa do painel do MeuCliente')).toBeVisible()
-  await expect(page.getByText('R$ 9,90',{exact:false}).first()).toBeVisible()
+  await expect(page.getByText('R$ 5,90',{exact:false}).first()).toBeVisible()
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
   await page.getByText('Posso baixar meus dados?',{exact:true}).click()
   await expect(page.getByText('Você pode exportar os clientes da sua empresa', {exact:false})).toBeVisible()

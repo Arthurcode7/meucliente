@@ -1,6 +1,6 @@
 # MeuCliente
 
-CRM em português brasileiro para pequenos negócios. O beta reúne cadastro de clientes, campos personalizados, tags, atendimentos e exportação em CSV. O plano Básico tem preço previsto de R$ 9,90/mês e limite inicial de 300 clientes ativos por empresa. O beta é gratuito e não coleta dados de cobrança.
+CRM em português brasileiro para pequenos negócios. O beta reúne cadastro de clientes, campos personalizados, tags, atendimentos e exportação em CSV. O plano Básico tem preço previsto de R$ 5,90/mês e limite inicial de 300 clientes ativos por empresa. O beta é gratuito e não coleta dados de cobrança.
 
 ## Stack e arquitetura
 

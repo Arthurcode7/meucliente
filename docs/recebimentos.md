@@ -1,6 +1,6 @@
 # Como receber pelas assinaturas do MeuCliente
 
-A landing apresenta R$ 9,90 mensais como preço previsto. O beta continua gratuito. Quando a cobrança for ativada, o cliente pagará pelo checkout do provedor. O provedor descontará as tarifas aplicáveis e disponibilizará o saldo para repasse à conta bancária cadastrada. Prazo de repasse, descontos, estornos e contestações dependem do contrato com o provedor.
+A landing apresenta R$ 5,90 mensais como preço previsto. O beta continua gratuito. Quando a cobrança for ativada, o cliente pagará pelo checkout do provedor. O provedor descontará as tarifas aplicáveis e disponibilizará o saldo para repasse à conta bancária cadastrada. Prazo de repasse, descontos, estornos e contestações dependem do contrato com o provedor.
 
 ## Escolha do provedor
 
@@ -11,7 +11,7 @@ A landing apresenta R$ 9,90 mensais como preço previsto. O beta continua gratui
 
 Para começar com o menor número de etapas no produto, vale testar cartão recorrente com checkout hospedado. Se seus clientes pedirem Pix, confirme se a modalidade escolhida permite autorização automática ou se exige que o cliente pague uma nova cobrança a cada mês.
 
-Compare o custo efetivo sobre R$ 9,90, incluindo tarifa fixa, percentual, recorrência, antecipação e eventuais estornos. Por exemplo, uma **tarifa hipotética** de R$ 0,50 mais 4% deixaria cerca de **R$ 9,00 por mensalidade**, antes de impostos e outros custos. Use as tarifas reais da sua conta para decidir. Confirme com seu contador a documentação fiscal aplicável à operação.
+Compare o custo efetivo sobre R$ 5,90, incluindo tarifa fixa, percentual, recorrência, antecipação e eventuais estornos. Por exemplo, uma **tarifa hipotética** de R$ 0,50 mais 4% deixaria cerca de **R$ 5,16 por mensalidade**, antes de impostos e outros custos. Use as tarifas reais da sua conta para decidir. Confirme com seu contador a documentação fiscal aplicável à operação.
 
 ## Integração futura
 
