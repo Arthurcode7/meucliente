@@ -14,7 +14,7 @@ import { escape as e,canAccessPrivate,initials } from './utils/data.js'
 
 const root=document.querySelector('#app')
 const media=matchMedia('(prefers-color-scheme: dark)')
-const authRoutes=['/entrar','/cadastro','/recuperar','/redefinir']
+const authRoutes=['/entrar','/cadastro','/confirmar','/recuperar','/redefinir']
 const nav=[
  ['/app','Visão geral','layout-dashboard'],['/app/clientes','Clientes','users-round'],
  ['/app/atendimentos','Atendimentos','calendar-days'],['/app/configuracoes','Configurações','settings']
@@ -104,14 +104,12 @@ async function render(focus=false) {
   landingObserver=observeLandingMotion(root)
  }
  else if(['/privacidade','/termos'].includes(path)) root.innerHTML=legal(path)
- else if(!supabase&&(privatePath||authRoutes.includes(path)||['/onboarding','/confirmar'].includes(path))) root.innerHTML=pending()
+ else if(!supabase&&(privatePath||authRoutes.includes(path)||path==='/onboarding')) root.innerHTML=pending()
  else if(authRoutes.includes(path)) {
   if(recovery&&path!=='/redefinir') return go('/redefinir',{replace:true})
   if(session&&!recovery&&path!=='/redefinir') return go('/app',{replace:true})
   root.innerHTML=authPage(path,recovery)
   bind=()=>bindAuth(path,ctx)
- } else if(path==='/confirmar') {
-  root.innerHTML='<main id="principal" class="auth-wrap"><section class="panel auth-card"><h1>Confirme seu e-mail</h1><p>Abra o link recebido por e-mail para concluir o cadastro.</p>'+link('/entrar','Ir para login','button primary')+'</section></main>'
  } else if(path==='/onboarding'||privatePath) {
   if(recovery) return go('/redefinir',{replace:true})
   if(!canAccessPrivate(supabase,session,recovery)) return go('/entrar',{replace:true})

@@ -4,9 +4,11 @@ import { supabase,rows,rpc } from '../services/supabase.js'
 const modes = {
  '/entrar':['Entre na sua conta','Acesse o espaço de trabalho da sua empresa.','Entrar'],
  '/cadastro':['Crie sua conta','Comece a organizar seus clientes durante o beta.','Criar minha conta'],
+ '/confirmar':['Confirme seu e-mail','Informe o e-mail do cadastro para pedir um novo link de confirmação.','Reenviar confirmação'],
  '/recuperar':['Recupere sua senha','Vamos enviar um link de redefinição para seu e-mail.','Enviar link'],
  '/redefinir':['Defina sua nova senha','Use pelo menos oito caracteres.','Salvar nova senha']
 }
+const resendLink = () => link('/confirmar','Reenviar confirmação','text-link')
 const password = (label='Senha',name='password',mode='new-password') => input(label,name,'',{type:'password',min:mode==='current-password'?undefined:8,max:128,required:true,autocomplete:mode})
 const authShell = (title,description,content) => `<header class="site-header"><div class="site-wrap header-inner">${logo()}${themeButton()}</div></header><main id="principal" class="auth-wrap"><section class="auth-card panel"><span class="feature-icon">${icon('contact-round',24)}</span><h1>${title}</h1><p>${description}</p>${content}</section></main>`
 export function pending() {
@@ -18,14 +20,16 @@ export function authPage(path,recovery) {
  const signup=path==='/cadastro'
  const login=path==='/entrar'
  const reset=path==='/redefinir'
+ const resend=path==='/confirmar'
  return authShell(title,description,`<form class="stack" id="auth-form">
  ${signup?input('Nome do responsável','responsible','',{required:true,autocomplete:'name'})+input('Nome da empresa','company','',{required:true,autocomplete:'organization'}):''}
  ${!reset?input('E-mail','email','',{type:'email',required:true,max:254,autocomplete:'email'}):''}
- ${path!=='/recuperar'?password('Senha','password',login?'current-password':'new-password'):''}
+ ${path!=='/recuperar'&&!resend?password('Senha','password',login?'current-password':'new-password'):''}
  ${signup||reset?password('Confirme a senha','confirmation'):''}
- ${login?link('/recuperar','Esqueci minha senha','text-link'):''}
+ ${login?link('/recuperar','Esqueci minha senha','text-link')+resendLink():''}
+ ${signup?resendLink():''}
  ${signup?`<p class="muted">Ao criar a conta, você aceita os ${link('/termos','termos de uso','text-link')} e consulta o ${link('/privacidade','aviso de privacidade','text-link')}.</p>`:''}
- ${formError}${button(action,'button primary','','type="submit"')}</form>
+ ${formError}${resend?'<p class="muted" data-resend-status role="status" hidden></p>':''}${button(action,'button primary','','type="submit"')}</form>
  <div class="auth-bottom">${reset?'<button type="button" data-logout class="text-link">Cancelar e sair</button>':login?'Ainda não tem conta? '+link('/cadastro','Cadastre-se','text-link'):link('/entrar','Voltar ao login','text-link')}</div>`)
 }
 export function bindAuth(path,ctx) {
@@ -41,12 +45,19 @@ export function bindAuth(path,ctx) {
    if(!responsible || !company) throw new Error('Informe seu nome e o nome da empresa.')
    const response=await rows(supabase.auth.signUp({email,password:passwordValue,options:{emailRedirectTo:location.origin+'/confirmar',data:{responsible,company}}}))
    if(response.session) { await ctx.refresh(); ctx.go('/app'); return }
-   form.innerHTML='<p role="status">Confira sua caixa de entrada e confirme seu e-mail para continuar. Se já tiver uma conta, use o login ou recupere sua senha.</p>'
+   form.innerHTML='<p role="status">Confira sua caixa de entrada e confirme seu e-mail para continuar. Se a mensagem não aparecer, verifique o spam.</p>'+resendLink()
   }
   if(path==='/entrar') {
    await rows(supabase.auth.signInWithPassword({email,password:passwordValue}))
    await ctx.refresh()
    ctx.go('/app')
+  }
+  if(path==='/confirmar') {
+   const status=form.querySelector('[data-resend-status]')
+   status.hidden=true
+   await rows(supabase.auth.resend({type:'signup',email,options:{emailRedirectTo:location.origin+'/confirmar'}}))
+   status.textContent='Se houver um cadastro aguardando confirmação, você receberá um novo link. Confira também o spam.'
+   status.hidden=false
   }
   if(path==='/recuperar') {
    await rows(supabase.auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/redefinir'}))
