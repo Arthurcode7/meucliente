@@ -4,7 +4,7 @@ CRM em português brasileiro para pequenos negócios. O beta reúne cadastro de 
 
 ## Stack e arquitetura
 
-A interface usa HTML semântico, JavaScript com ES Modules, Vite, Tailwind CSS e Lucide Icons. A Vercel está configurada para servir os arquivos estáticos. O navegador usa o SDK oficial do Supabase para autenticação e operações no banco. Como o beta usa um único backend, consultas e RPCs compartilham a camada de serviços e não exigem um servidor da aplicação. O PostgreSQL aplica autorização em todas as tabelas privadas por Row Level Security (RLS) e garante integridade entre entidades da mesma empresa com chaves estrangeiras compostas.
+A interface usa HTML semântico, JavaScript com ES Modules, Vite, Tailwind CSS e Lucide Icons. A Vercel serve os arquivos estáticos e hospeda a função de e-mail. O navegador usa o SDK oficial do Supabase para autenticação e operações no banco. Consultas e RPCs compartilham a camada de serviços. O PostgreSQL aplica autorização em todas as tabelas privadas por Row Level Security (RLS) e garante integridade entre entidades da mesma empresa com chaves estrangeiras compostas.
 
 A configuração inicial, a gravação de cliente com campos e tags e a atualização conjunta de perfil e empresa são operações transacionais no banco. O onboarding é idempotente por responsável. A assinatura beta é criada pela mesma transação, tem configuração por empresa e não pode ser alterada pelo cliente. A contagem de clientes ativos é aplicada no banco tanto no cadastro quanto na restauração.
 
@@ -51,7 +51,7 @@ O painel de e-mails de teste fica em `http://127.0.0.1:54324`. Use o mesmo ender
 4. Em **Authentication → URL Configuration**, defina **Site URL** para a origem principal da aplicação. Em **Redirect URLs**, adicione cada origem autorizada com os caminhos exatos `/confirmar` e `/redefinir`, incluindo `http://localhost:5173` para uso local. Configure também a origem autenticada da prévia se quiser usar Supabase nela.
 5. Para os modelos padrão de confirmação e recuperação, mantenha o link `{{ .ConfirmationURL }}`. Abra o link no navegador em que iniciou o fluxo, pois o SDK guarda o verificador PKCE nesse navegador.
 6. Se precisar suportar fluxos entre dispositivos, use modelos com `token_hash`, mantendo a lista de origens permitidas. Com `RedirectTo` apontando para as URLs exatas configuradas acima, o link de confirmação pode usar `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email` e o de recuperação, `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery`. Valide ambos e use URLs HTTPS. Provedores de e-mail que pré-abrem links podem consumir tokens de uso único.
-7. Para entrega de e-mail além do ambiente de desenvolvimento, configure SMTP e remetente autorizado no Supabase e confira os limites de envio.
+7. Para entrega pelo Resend, siga o [guia de configuração de e-mails](docs/resend.md).
 
 As variáveis `VITE_*` fazem parte do build público. Use apenas a chave **Publishable**. A aplicação aceita instalações locais em loopback por HTTP e projetos remotos por HTTPS. O arquivo `.env.local` está ignorado pelo Git.
 
