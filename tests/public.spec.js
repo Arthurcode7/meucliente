@@ -36,3 +36,27 @@ test('protege entrada direta no CRM ou informa configuração pendente',async({p
  await expect(gate).toBeVisible()
  await expect(page.getByRole('heading',{name:'Clientes',exact:true})).toHaveCount(0)
 })
+
+test('anima o painel e os recursos quando entram na tela',async({page})=>{
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ await page.setViewportSize({width:1440,height:760})
+ await page.goto('/')
+ await expect(page.getByLabel('Prévia ilustrativa do painel do MeuCliente')).toHaveClass(/motion-visible/)
+ const features=page.locator('.features')
+ await expect(features).not.toHaveClass(/motion-visible/)
+ await features.scrollIntoViewIfNeeded()
+ await expect(features).toHaveClass(/motion-visible/)
+ await expect(features.locator('article').first()).toHaveCSS('animation-name','landing-enter')
+})
+
+test('mantém conteúdo acessível sem animação com movimento reduzido',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await page.goto('/')
+ const preview=page.getByLabel('Prévia ilustrativa do painel do MeuCliente')
+ await expect(preview).toBeVisible()
+ await expect(preview).toHaveCSS('animation-name','none')
+ const features=page.locator('.features')
+ await features.scrollIntoViewIfNeeded()
+ await expect(features.locator('article').first()).toBeVisible()
+ await expect(features).not.toHaveClass(/motion-visible/)
+})

@@ -1,8 +1,9 @@
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/inter'
 import './styles/main.css'
+import './styles/landing-motion.css'
 import { logo,icon,link,themeButton,skeleton,empty,toast } from './components/ui.js'
-import { landing,legal } from './pages/landing.js'
+import { landing,legal,observeLandingMotion } from './pages/landing.js'
 import { authPage,bindAuth,pending,onboarding,bindOnboarding } from './pages/auth.js'
 import { dashboard } from './pages/dashboard.js'
 import { customers,bindCustomers,clearCustomerSearch,customerEditor,bindCustomerEditor,customerProfile,bindCustomerProfile } from './pages/customers.js'
@@ -20,6 +21,7 @@ const nav=[
 ]
 const uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const customerRoute=new RegExp('^/app/clientes/('+uuid+')(/editar)?$','i')
+let landingObserver
 let session=null
 let current={org:null,profile:null}
 let recovery=false
@@ -89,6 +91,7 @@ function problem(message) {
  return `<div class="panel error-panel">${empty('Algo deu errado',e(message),'circle-alert')}<button class="button secondary" data-retry type="button">Tentar novamente</button></div>`
 }
 async function render(focus=false) {
+ landingObserver?.disconnect()
  const id=++renderId
  renderedLocation=location.pathname+location.search
  const path=location.pathname.replace(/\/$/,'')||'/'
@@ -96,7 +99,10 @@ async function render(focus=false) {
  const ctx=context()
  root.classList.toggle('workspace',privatePath&&Boolean(ctx.org))
  let bind
- if(path==='/') root.innerHTML=landing()
+ if(path==='/') {
+  root.innerHTML=landing()
+  landingObserver=observeLandingMotion(root)
+ }
  else if(['/privacidade','/termos'].includes(path)) root.innerHTML=legal(path)
  else if(!supabase&&(privatePath||authRoutes.includes(path)||['/onboarding','/confirmar'].includes(path))) root.innerHTML=pending()
  else if(authRoutes.includes(path)) {
