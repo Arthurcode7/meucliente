@@ -39,8 +39,25 @@ test('usa o tema do dispositivo e exibe o rodapé nas páginas principais',async
   await expect(footer.getByText(/© \d{4} MeuCliente\. Todos os direitos reservados\./)).toBeVisible()
   await expect(footer.getByRole('link',{name:'Termos de uso'})).toHaveAttribute('href','/termos')
   await expect(footer.getByRole('link',{name:'Política de Privacidade'})).toHaveAttribute('href','/privacidade')
-  await expect(footer.getByRole('link',{name:/Contato por e-mail/})).toHaveAttribute('href',/^mailto:/)
+  await expect(footer.getByRole('link',{name:'Privacidade e LGPD'})).toHaveAttribute('href','/privacidade')
+  const support=footer.getByRole('link',{name:/Falar com o suporte/})
+  const email=await support.locator('.footer-email').textContent()
+  await expect(support).toHaveAttribute('href',`mailto:${email}`)
  }
+})
+
+test('links legais abrem as páginas e o contato leva ao suporte',async({page})=>{
+ await page.goto('/')
+ const legal=page.getByRole('navigation',{name:'Legal e institucional'})
+ await legal.getByRole('link',{name:'Política de Privacidade'}).click()
+ await expect(page).toHaveURL(/\/privacidade$/)
+ await expect(page.getByRole('heading',{name:'Aviso de privacidade'})).toBeVisible()
+ await legal.getByRole('link',{name:'Termos de uso'}).click()
+ await expect(page).toHaveURL(/\/termos$/)
+ await expect(page.getByRole('heading',{name:'Termos de uso'})).toBeVisible()
+ await legal.getByRole('link',{name:'Contato',exact:true}).click()
+ await expect(page).toHaveURL(/\/termos#footer-support$/)
+ await expect(page.getByRole('heading',{name:'Suporte',exact:true})).toBeFocused()
 })
 
 test('protege entrada direta no CRM ou informa configuração pendente',async({page})=>{
