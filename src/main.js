@@ -3,6 +3,7 @@ import '@fontsource-variable/inter'
 import './styles/main.css'
 import './styles/landing-motion.css'
 import { logo,icon,link,themeButton,skeleton,empty,toast } from './components/ui.js'
+import { siteFooter } from './components/site-footer.js'
 import { landing,legal,observeLandingMotion } from './pages/landing.js'
 import { authPage,bindAuth,pending,onboarding,bindOnboarding } from './pages/auth.js'
 import { dashboard } from './pages/dashboard.js'
@@ -28,16 +29,31 @@ let recovery=false
 let renderId=0
 let accountId=0
 let renderedLocation
+let themeTransition
+let themePreference='system'
 
 function setTheme(value) {
- if(value) localStorage.setItem('meucliente.theme',value)
- const preference=localStorage.getItem('meucliente.theme')??'system'
- const dark=preference==='dark'||(preference==='system'&&media.matches)
- document.documentElement.dataset.theme=dark?'dark':'light'
+ if(value) themePreference=value
+ try {
+  if(value) localStorage.setItem('meucliente.theme',value)
+  else themePreference=localStorage.getItem('meucliente.theme')??'system'
+ } catch { /* Keep the preference for this page when storage is restricted. */ }
+ const dark=themePreference==='dark'||(themePreference==='system'&&media.matches)
+ const html=document.documentElement
+ const theme=dark?'dark':'light'
+ if(html.dataset.theme && html.dataset.theme!==theme && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  html.classList.add('theme-transition')
+  clearTimeout(themeTransition)
+  themeTransition=setTimeout(()=>html.classList.remove('theme-transition'),300)
+ }
+ html.dataset.theme=theme
+ document.querySelector('meta[name="theme-color"]').content=dark?'#131424':'#f7f8fc'
  document.querySelectorAll('[data-theme-toggle]').forEach(button=>{
   button.innerHTML=icon(dark?'sun':'moon',19)
+  button.setAttribute('aria-pressed',String(dark))
+  button.title=dark?'Usar tema claro':'Usar tema escuro'
  })
- return preference
+ return themePreference
 }
 media.addEventListener('change',()=>setTheme())
 setTheme()
@@ -149,6 +165,8 @@ async function render(focus=false) {
    }
   }
  } else root.innerHTML=`<main id="principal" class="legal">${notFound('/')}</main>`
+ const footerTarget=root.querySelector('.app-body')??root
+ footerTarget.insertAdjacentHTML('beforeend',siteFooter())
  bind?.()
  setTheme()
  if(focus) {

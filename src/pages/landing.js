@@ -36,14 +36,19 @@ const faq = [
 export function landing() {
  return `<header class="site-header"><div class="site-wrap header-inner">${logo()}<nav aria-label="Navegação principal">${menu.map(([id,name])=>`<a href="#${id}">${name}</a>`).join('')}</nav><div class="header-actions">${themeButton()}${link('/entrar','Entrar','button ghost')}${link('/cadastro','Criar conta','button primary')}</div></div></header>
  <main id="principal">
- <section class="hero"><div class="site-wrap hero-grid"><div class="hero-copy"><h1>Seus clientes,<br> <em>em um só lugar.</em></h1><p>Organize seus clientes, acompanhe atendimentos e tenha todas as informações do seu negócio em um só lugar.</p><div class="hero-actions">${link('/cadastro','Começar grátis','button primary large')}<a class="button secondary large" href="#recursos">Conhecer recursos</a></div><span class="hero-note">${icon('circle-check',16)} Beta gratuito, sem cartão de crédito</span></div>${demo()}</div></section>
+ <section class="hero"><div class="site-wrap hero-grid"><div class="hero-copy">
+  <span class="hero-kicker">${icon('briefcase-business',16)} CRM para pequenos negócios</span>
+  <h1>Seus clientes,<br> <em>em um só lugar.</em></h1>
+  <p>Organize contatos e acompanhe o histórico de cada cliente, do primeiro atendimento ao próximo retorno.</p>
+  <div class="hero-actions"><a href="/cadastro" data-route class="button primary large">Começar grátis ${icon('arrow-right',18)}</a><a class="button secondary large" href="#recursos">Conhecer recursos</a></div>
+  <ul class="hero-notes"><li>${icon('circle-check',16)} Beta grátis, sem cartão</li><li>${icon('lock-keyhole',16)} Acesso por conta</li></ul>
+ </div>${demo()}</div></section>
  <section class="segment-strip" id="segmentos"><div class="site-wrap"><h2>Para quem faz o próprio negócio acontecer</h2><div class="segment-list" data-landing-motion="group">${[['scissors','Barbearias'],['sparkles','Salões de beleza'],['wrench','Oficinas'],['smartphone','Assistências técnicas'],['store','Lojas'],['briefcase-business','Prestadores de serviços']].map(([symbol,title])=>`<span>${icon(symbol,20)}${title}</span>`).join('')}</div></div></section>
- <section class="site-section site-wrap" id="recursos"><div class="section-heading"><span>RECURSOS</span><h2>Menos planilhas. Mais atenção aos clientes.</h2><p>As ferramentas essenciais para organizar o dia a dia do seu negócio.</p></div><div class="features" data-landing-motion="group">${features.map(([symbol,title,description])=>`<article><span class="feature-icon">${icon(symbol)}</span><h3>${title}</h3><p>${description}</p></article>`).join('')}</div></section>
+ <section class="site-section site-wrap" id="recursos"><div class="section-heading" data-landing-motion><span>RECURSOS</span><h2>Menos planilhas. Mais atenção aos clientes.</h2><p>As ferramentas essenciais para organizar o dia a dia do seu negócio.</p></div><div class="features" data-landing-motion="group">${features.map(([symbol,title,description])=>`<article><span class="feature-icon">${icon(symbol)}</span><h3>${title}</h3><p>${description}</p></article>`).join('')}</div></section>
  <section class="price-section" id="precos"><div class="site-wrap"><div class="section-heading"><span>PLANOS</span><h2>Comece com o essencial</h2><p>Use o MeuCliente gratuitamente durante a fase beta.</p></div><article class="price-card" data-landing-motion><h3>${plan.name}</h3><p class="price">${plan.price} <small>/ mês</small></p><p>Preço previsto. A assinatura comercial será disponibilizada futuramente.</p><ul><li>Até ${plan.defaultCustomerLimit} clientes ativos</li><li>Campos personalizados, tags e pesquisa</li><li>Histórico e atalho para WhatsApp</li></ul>${link('/cadastro','Criar conta no beta','button primary')}</article></div></section>
  <section class="site-section site-wrap" id="faq"><div class="section-heading"><h2>Perguntas frequentes</h2></div><div class="faq" data-landing-motion>${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
  <section class="site-wrap"><div class="cta" data-landing-motion><h2>Seu próximo atendimento começa aqui.</h2>${link('/cadastro','Criar conta grátis','button primary large')}</div></section>
- </main>
- <footer class="site-footer"><div class="site-wrap footer-inner">${logo()}<span>© ${new Date().getFullYear()} MeuCliente</span><div>${link('/privacidade','Privacidade','')}${link('/termos','Termos de uso','')}</div></div></footer>`
+ </main>`
 }
 export function legal(path) {
  const privacy=path==='/privacidade'
@@ -57,9 +62,14 @@ export function observeLandingMotion(root) {
   for (const { target, isIntersecting } of entries) {
    if (!isIntersecting) continue
    target.classList.add('motion-visible')
+   if(target.parentElement?.dataset.landingMotion==='group') target.parentElement.classList.add('motion-visible')
    observer.unobserve(target)
   }
- },{threshold:0.14})
- for (const element of root.querySelectorAll('[data-landing-motion]')) observer.observe(element)
+ },{threshold:0.15})
+ for (const element of root.querySelectorAll('[data-landing-motion]')) {
+  if(element.dataset.landingMotion==='group') {
+   for(const child of element.children) observer.observe(child)
+  } else observer.observe(element)
+ }
  return observer
 }

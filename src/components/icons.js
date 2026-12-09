@@ -33,6 +33,8 @@ import icon31 from 'lucide-static/icons/chevron-left.svg?raw'
 import icon32 from 'lucide-static/icons/log-out.svg?raw'
 import icon33 from 'lucide-static/icons/moon.svg?raw'
 import icon34 from 'lucide-static/icons/circle-alert.svg?raw'
+import arrowRight from 'lucide-static/icons/arrow-right.svg?raw'
+import mail from 'lucide-static/icons/mail.svg?raw'
 
 export const shapes = {
   'contact-round': icon0,
@@ -70,4 +72,6 @@ export const shapes = {
   'log-out': icon32,
   'moon': icon33,
   'circle-alert': icon34,
+  'arrow-right': arrowRight,
+  'mail': mail,
 }

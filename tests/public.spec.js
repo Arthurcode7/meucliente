@@ -26,8 +26,21 @@ test('tema persiste, botão funciona por teclado e foco segue a navegação',asy
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
  await page.reload()
  await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
- await page.getByRole('link',{name:'Privacidade',exact:true}).click()
+ await page.getByRole('link',{name:'Política de Privacidade',exact:true}).click()
  await expect(page.locator('main')).toBeFocused()
+})
+
+test('usa o tema do dispositivo e exibe o rodapé nas páginas principais',async({page})=>{
+ await page.emulateMedia({colorScheme:'dark'})
+ for(const path of ['/','/termos','/privacidade','/entrar','/cadastro','/recuperar','/confirmar','/redefinir']) {
+  await page.goto(path)
+  await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+  const footer=page.getByRole('contentinfo')
+  await expect(footer.getByText(/© \d{4} MeuCliente\. Todos os direitos reservados\./)).toBeVisible()
+  await expect(footer.getByRole('link',{name:'Termos de uso'})).toHaveAttribute('href','/termos')
+  await expect(footer.getByRole('link',{name:'Política de Privacidade'})).toHaveAttribute('href','/privacidade')
+  await expect(footer.getByRole('link',{name:/Contato por e-mail/})).toHaveAttribute('href',/^mailto:/)
+ }
 })
 
 test('protege entrada direta no CRM ou informa configuração pendente',async({page})=>{
