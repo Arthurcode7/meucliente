@@ -24,7 +24,7 @@ export function toast(message) {
   clearTimeout(timeout)
   timeout=setTimeout(()=>element.classList.remove('shown'),4800)
 }
-export function bindForm(form,handler) {
+export function bindForm(form,handler,updateSubmit) {
   form.addEventListener('submit',async event=>{
     event.preventDefault()
     if (form.dataset.busy) return
@@ -42,6 +42,7 @@ export function bindForm(form,handler) {
       delete form.dataset.busy
       form.removeAttribute('aria-busy')
       submit.disabled=false
+      updateSubmit?.()
     }
   })
 }

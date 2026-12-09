@@ -61,7 +61,8 @@ test('mantém conteúdo acessível sem animação com movimento reduzido',async(
  await expect(features).not.toHaveClass(/motion-visible/)
 })
 
-test('reenvia confirmação e explica o limite de envio',async({page})=>{
+test('reenvio aguarda 60 segundos, bloqueia cliques e preserva a espera após recarregar',async({page})=>{
+ await page.clock.install()
  await page.goto('/entrar')
  const resend=page.getByRole('link',{name:'Reenviar confirmação'})
  test.skip(await page.getByRole('heading',{name:'Configuração pendente'}).isVisible(),'Requer configuração da URL e da chave pública para simular a API.')
@@ -76,12 +77,51 @@ test('reenvia confirmação e explica o limite de envio',async({page})=>{
   expect(new URL(route.request().url()).searchParams.get('redirect_to')).toContain('/confirmar')
   attempts++
   if(attempts===1) await route.fulfill({json:{}})
-  else await route.fulfill({status:429,json:{error_code:'over_email_send_rate_limit',message:'Rate limit'}})
+  else await route.fulfill({status:429,json:{error_code:'over_email_send_rate_limit',message:'For security purposes, you can only request this after 17 seconds.'}})
  })
  await page.getByLabel('E-mail').fill('teste@example.test')
- await page.getByRole('button',{name:'Reenviar confirmação'}).click()
+ const submit=page.getByRole('button',{name:'Reenviar confirmação'})
+ await submit.click()
  await expect(page.getByRole('status').filter({hasText:'você receberá um novo link'})).toBeVisible()
+ await expect(submit).toBeDisabled()
+ await page.locator('#auth-form').evaluate(form=>form.requestSubmit())
+ expect(attempts).toBe(1)
+ await page.reload()
+ await expect(submit).toBeDisabled()
+ await expect(page.getByText(/Você pode solicitar outro e-mail em \d+ s/)).toBeVisible()
+ await page.clock.fastForward(61_000)
+ await expect(submit).toBeEnabled()
+ await page.getByLabel('E-mail').fill('teste@example.test')
+ await submit.click()
+ await expect(page.locator('[data-email-status]')).toHaveText(/Aguarde (16|17) s para solicitar outro e-mail/)
+ await expect(submit).toBeDisabled()
+ expect(attempts).toBe(2)
+})
+
+test('reenvios em duas abas compartilham o bloqueio e falha não inicia espera',async({page,context})=>{
+ await page.goto('/confirmar')
+ test.skip(await page.getByRole('heading',{name:'Configuração pendente'}).isVisible(),'Requer configuração pública simulada.')
+ const other=await context.newPage()
+ await other.goto('/confirmar')
+ let attempts=0
+ let release
+ const pending=new Promise(resolve=>{release=resolve})
+ await context.route('**/auth/v1/resend*',async route=>{
+  attempts++
+  if(attempts===1) await pending
+  await route.fulfill(attempts===1?{status:500,json:{error_code:'unexpected_failure',message:'SMTP indisponível'}}:{json:{}})
+ })
+ for(const tab of [page,other]) await tab.getByLabel('E-mail').fill('teste@example.test')
  await page.getByRole('button',{name:'Reenviar confirmação'}).click()
- await expect(page.getByText('Aguarde alguns minutos antes de solicitar outro e-mail.')).toBeVisible()
+ await expect.poll(()=>attempts).toBe(1)
+ try {
+  await other.getByRole('button',{name:'Reenviar confirmação'}).click()
+  await expect(other.getByRole('alert')).toHaveText('Já há uma solicitação em andamento em outra aba.')
+  expect(attempts).toBe(1)
+ } finally { release() }
+ await expect(page.getByRole('alert')).toHaveText('Não foi possível concluir a operação. Tente novamente.')
+ await expect(page.getByRole('button',{name:'Reenviar confirmação'})).toBeEnabled()
+ await page.getByRole('button',{name:'Reenviar confirmação'}).click()
+ await expect(other.getByRole('button',{name:'Reenviar confirmação'})).toBeDisabled()
  expect(attempts).toBe(2)
 })

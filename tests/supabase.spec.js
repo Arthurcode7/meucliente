@@ -90,6 +90,12 @@ test('Auth real, cadastro, confirmação, onboarding, CRM, recuperação e logou
  await page.getByLabel('E-mail').fill(email)
  await cta(page,'Enviar link')
  await expect(page.getByText('Se o endereço estiver cadastrado',{exact:false})).toBeVisible()
+ const duplicate=await request.post('http://127.0.0.1:54321/auth/v1/recover',{
+  headers:{apikey:process.env.VITE_SUPABASE_PUBLISHABLE_KEY},
+  data:{email}
+ })
+ expect(duplicate.status()).toBe(429)
+ expect((await duplicate.json()).error_code).toBe('over_email_send_rate_limit')
  await page.goto(await emailLink(request,'recovery'))
  await page.getByLabel('Senha',{exact:true}).fill(newPassword)
  await page.getByLabel('Confirme a senha').fill(newPassword)

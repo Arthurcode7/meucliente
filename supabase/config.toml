@@ -33,7 +33,11 @@ enable_signup = true
 [auth.email]
 enable_signup = true
 enable_confirmations = true
-max_frequency = "1s"
+max_frequency = "60s"
 
 [auth.rate_limit]
 email_sent = 30
+
+[auth.email.template.recovery]
+subject = "Redefina sua senha do MeuCliente"
+content_path = "./supabase/templates/recovery.html"
