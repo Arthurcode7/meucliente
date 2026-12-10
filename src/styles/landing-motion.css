@@ -1,17 +1,24 @@
 .hero {
   background-image: radial-gradient(ellipse at 77% 36%, #7763ed11, transparent 66%);
 }
-.button,.icon-button {
-  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
-}
 .header-inner nav a,.footer-links a,.brand-accent,.text-link,.faq summary {
   transition: color 180ms ease;
+}
+:is(button,.button,.icon-button),.footer-links .footer-contact {
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease,
+    box-shadow 150ms ease, filter 120ms ease, transform 120ms ease-out;
 }
 .features article,.price-card {
   transition: transform 210ms ease-out, box-shadow 210ms ease-out, border-color 210ms ease-out;
 }
-.primary:active,.secondary:active,.ghost:active,.icon-button:active { transform: translateY(1px) }
 .faq summary:hover { color:var(--primary-text) }
+
+:is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true]):active {
+  filter: brightness(.93);
+}
+:is(.button,.icon-button):not(:disabled,[aria-disabled=true]):active {
+  box-shadow: inset 0 2px 4px #15122b24;
+}
 
 @media (hover:hover) and (pointer:fine) {
   .features article:hover,.price-card:hover {
@@ -20,11 +27,28 @@
     border-color: var(--primary-text);
     border-color: color-mix(in srgb, var(--primary-text) 38%, var(--line));
   }
-  .button:hover:not(:active),.icon-button:hover:not(:active) { transform: translateY(-1px) }
-  .primary:hover { box-shadow: 0 6px 14px #4330cb45 }
+  :is(.secondary,.icon-button):not(:disabled,[aria-disabled=true],:active):hover {
+    box-shadow: 0 3px 8px #15122b18;
+  }
+  .primary:not(:disabled,[aria-disabled=true],:active):hover { box-shadow: 0 6px 14px #4330cb45 }
+}
+
+@media (hover:none) and (pointer:coarse) {
+  :is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true]) {
+    -webkit-tap-highlight-color: #7865ed33;
+  }
 }
 
 @media (prefers-reduced-motion:no-preference) {
+  @media (hover:hover) and (pointer:fine) {
+    :is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true],:active):hover {
+      transform: translateY(-1px);
+    }
+  }
+  :is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true]):active {
+    transform: translateY(1px) scale(.985);
+  }
+
   [data-landing-motion]:not([data-landing-motion=group]).motion-visible,
   [data-landing-motion=group] > .motion-visible {
     animation: landing-enter 320ms cubic-bezier(.2,.7,.3,1) var(--entry-delay,0ms) backwards;
@@ -52,8 +76,7 @@
 }
 
 @media (prefers-reduced-motion:reduce) {
-  .features article:hover,.price-card:hover,.button:hover,.icon-button:hover,
-  .button:active,.icon-button:active { transform:none }
+  .features article:hover,.price-card:hover { transform:none }
 }
 
 @keyframes landing-enter {
