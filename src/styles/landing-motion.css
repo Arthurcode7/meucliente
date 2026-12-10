@@ -1,15 +1,30 @@
+:root {
+  --motion-ease: cubic-bezier(.2,.75,.25,1);
+  --motion-feedback: 180ms;
+  --motion-reveal: 480ms;
+  --motion-reveal-ease: cubic-bezier(.25,.4,.45,1);
+  --motion-step: 45ms;
+}
+
 .hero {
   background-image: radial-gradient(ellipse at 77% 36%, #7763ed11, transparent 66%);
 }
-.header-inner nav a,.footer-links a,.brand-accent,.text-link,.faq summary {
-  transition: color 180ms ease;
+.header-inner nav a,.footer-links a,.brand-accent,.text-link,.faq summary,.app-nav-link,
+:is(a,button) svg {
+  transition: color var(--motion-feedback) var(--motion-ease), opacity var(--motion-feedback) var(--motion-ease);
 }
 :is(button,.button,.icon-button),.footer-links .footer-contact {
-  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease,
-    box-shadow 150ms ease, filter 120ms ease, transform 120ms ease-out;
+  transition: background-color var(--motion-feedback) var(--motion-ease), color var(--motion-feedback) var(--motion-ease),
+    border-color var(--motion-feedback) var(--motion-ease), box-shadow var(--motion-feedback) var(--motion-ease),
+    filter var(--motion-feedback) var(--motion-ease), transform var(--motion-feedback) var(--motion-ease);
 }
-.features article,.price-card {
-  transition: transform 210ms ease-out, box-shadow 210ms ease-out, border-color 210ms ease-out;
+:is(.motion-card,.metric) {
+  transition: transform 210ms var(--motion-ease), box-shadow 210ms var(--motion-ease), border-color 210ms var(--motion-ease);
+}
+.motion-emphasis {
+  text-decoration: underline transparent .045em;
+  text-underline-offset: .15em;
+  transition: text-decoration-color var(--motion-feedback) var(--motion-ease);
 }
 .faq summary:hover { color:var(--primary-text) }
 
@@ -21,12 +36,13 @@
 }
 
 @media (hover:hover) and (pointer:fine) {
-  .features article:hover,.price-card:hover {
-    transform: translateY(-3px) scale(1.015);
+  :is(.motion-card,.metric):hover {
     box-shadow: var(--shadow-raised);
     border-color: var(--primary-text);
     border-color: color-mix(in srgb, var(--primary-text) 38%, var(--line));
   }
+  .motion-emphasis:hover { text-decoration-color: currentColor }
+  :is(.header-inner nav a,.text-link,.app-nav-link):hover svg { opacity: .78 }
   :is(.secondary,.icon-button):not(:disabled,[aria-disabled=true],:active):hover {
     box-shadow: 0 3px 8px #15122b18;
   }
@@ -41,6 +57,7 @@
 
 @media (prefers-reduced-motion:no-preference) {
   @media (hover:hover) and (pointer:fine) {
+    :is(.motion-card,.metric):hover { transform: translateY(-2px) scale(1.015) }
     :is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true],:active):hover {
       transform: translateY(-1px);
     }
@@ -49,37 +66,50 @@
     transform: translateY(1px) scale(.985);
   }
 
-  [data-landing-motion]:not([data-landing-motion=group]).motion-visible,
-  [data-landing-motion=group] > .motion-visible {
-    animation: landing-enter 320ms cubic-bezier(.2,.7,.3,1) var(--entry-delay,0ms) backwards;
+  .motion-visible,[data-enter] {
+    animation: reveal-enter var(--motion-reveal) var(--motion-reveal-ease) var(--entry-delay,0ms) backwards;
   }
-  .preview.motion-visible { animation-duration:360ms }
-  .segment-list > :nth-child(even),.features > :nth-child(3n+2) { --entry-delay:45ms }
-  .features > :nth-child(3n) { --entry-delay:90ms }
-  .faq details[open] > p { animation:landing-enter 220ms ease-out }
+  [data-enter] {
+    --motion-reveal: 420ms;
+    --entry-travel: 8px;
+    --entry-opacity: .82;
+  }
+  .hero-copy > p { --entry-delay: 30ms }
+  .hero-actions { --entry-delay: 60ms }
+  .hero-notes { --entry-delay: 90ms }
 
-  .theme-transition :is(body,.site-header,.hero,.segment-strip,.price-section,.cta,.site-footer,
-    .panel,.price-card,.features article,.feature-icon,.segment-list > span,.faq,.faq details,
-    .button,.icon-button,.brand-accent,.hero-kicker,.hero h1 em,.hero-copy p,.hero-notes,.preview,
-    .preview-top,.preview-side,.preview-main,.preview-nav,.preview-table,.preview-table-head,
-    .preview-row,.preview-metrics > div,.app-topbar,.sidebar,.auth-wrap) {
-    transition: background-color 250ms ease, color 250ms ease, border-color 250ms ease, box-shadow 250ms ease, transform 180ms ease;
+  :is([data-reveal-group],.metrics,.dashboard-grid,.settings-grid) > :nth-child(2) { --entry-delay: var(--motion-step) }
+  :is([data-reveal-group],.metrics,.dashboard-grid,.settings-grid) > :nth-child(3) { --entry-delay: calc(2 * var(--motion-step)) }
+  :is([data-reveal-group],.metrics,.dashboard-grid,.settings-grid) > :nth-child(n+4) { --entry-delay: calc(3 * var(--motion-step)) }
+  :is(.app-content,.auth-wrap) .motion-visible {
+    --motion-reveal: 340ms;
+    --entry-travel: 6px;
+    --entry-opacity: .82;
+  }
+  .faq details[open] > p {
+    --entry-travel: 4px;
+    animation: reveal-enter 180ms var(--motion-ease);
   }
 
-  @media(max-width:760px) {
-    .features > :nth-child(n) { --entry-delay:0ms }
-    .features > :nth-child(even) { --entry-delay:45ms }
+  ::view-transition-group(root),::view-transition-old(root),::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
   }
+  ::view-transition-new(root) {
+    animation: theme-reveal 245ms var(--motion-ease) both;
+  }
+
   @media(max-width:500px) {
-    .features > :nth-child(n) { --entry-delay:0ms }
+    :root { --motion-step: 30ms }
   }
 }
 
-@media (prefers-reduced-motion:reduce) {
-  .features article:hover,.price-card:hover { transform:none }
+@keyframes reveal-enter {
+  from { opacity:var(--entry-opacity,.58); translate:0 var(--entry-travel,20px) }
+  to { opacity:1; translate:0 0 }
 }
 
-@keyframes landing-enter {
-  from { opacity:.35; translate:0 8px }
-  to { opacity:1; translate:0 0 }
+@keyframes theme-reveal {
+  from { clip-path: inset(0 0 100% 0) }
+  to { clip-path: inset(0) }
 }

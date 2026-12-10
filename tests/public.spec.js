@@ -67,16 +67,27 @@ test('protege entrada direta no CRM ou informa configuração pendente',async({p
  await expect(page.getByRole('heading',{name:'Clientes',exact:true})).toHaveCount(0)
 })
 
-test('anima o painel e os recursos quando entram na tela',async({page})=>{
+test('anima o hero e revela os recursos em sequência uma única vez',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'})
  await page.setViewportSize({width:1440,height:760})
  await page.goto('/')
  await expect(page.getByLabel('Prévia ilustrativa do painel do MeuCliente')).toHaveClass(/motion-visible/)
+ await expect(page.locator('.hero h1')).toHaveCSS('animation-delay','0s')
+ await expect(page.locator('.hero-actions')).toHaveCSS('animation-delay','0.06s')
  const features=page.locator('.features')
- await expect(features).not.toHaveClass(/motion-visible/)
+ const first=features.locator('article').first()
+ await expect(first).not.toHaveClass(/motion-visible/)
+ await first.evaluate(card=>{
+  card.addEventListener('animationstart',()=>{ card.dataset.starts=String(Number(card.dataset.starts??0)+1) })
+ })
  await features.scrollIntoViewIfNeeded()
- await expect(features).toHaveClass(/motion-visible/)
- await expect(features.locator('article').first()).toHaveCSS('animation-name','landing-enter')
+ await expect(first).toHaveClass(/motion-visible/)
+ await expect(first).toHaveCSS('animation-name','reveal-enter')
+ await expect(features.locator('article').nth(1)).toHaveCSS('animation-delay','0.045s')
+ await expect(first).toHaveAttribute('data-starts','1')
+ await page.locator('.hero').scrollIntoViewIfNeeded()
+ await features.scrollIntoViewIfNeeded()
+ await expect(first).toHaveAttribute('data-starts','1')
 })
 
 test('mantém conteúdo acessível sem animação com movimento reduzido',async({page})=>{
@@ -85,10 +96,11 @@ test('mantém conteúdo acessível sem animação com movimento reduzido',async(
  const preview=page.getByLabel('Prévia ilustrativa do painel do MeuCliente')
  await expect(preview).toBeVisible()
  await expect(preview).toHaveCSS('animation-name','none')
+ await expect(page.locator('.hero h1')).toHaveCSS('animation-name','none')
  const features=page.locator('.features')
  await features.scrollIntoViewIfNeeded()
  await expect(features.locator('article').first()).toBeVisible()
- await expect(features).not.toHaveClass(/motion-visible/)
+ await expect(features.locator('article').first()).not.toHaveClass(/motion-visible/)
 })
 
 test('reenvio aguarda 60 segundos, bloqueia cliques e preserva a espera após recarregar',async({page})=>{

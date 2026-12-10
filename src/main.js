@@ -4,7 +4,8 @@ import './styles/main.css'
 import './styles/landing-motion.css'
 import { logo,icon,link,themeButton,skeleton,empty,toast } from './components/ui.js'
 import { siteFooter } from './components/site-footer.js'
-import { landing,legal,observeLandingMotion } from './pages/landing.js'
+import { landing,legal } from './pages/landing.js'
+import { observeReveals } from './components/reveal.js'
 import { authPage,bindAuth,pending,onboarding,bindOnboarding } from './pages/auth.js'
 import { dashboard } from './pages/dashboard.js'
 import { customers,bindCustomers,clearCustomerSearch,customerEditor,bindCustomerEditor,customerProfile,bindCustomerProfile } from './pages/customers.js'
@@ -22,17 +23,16 @@ const nav=[
 ]
 const uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const customerRoute=new RegExp('^/app/clientes/('+uuid+')(/editar)?$','i')
-let landingObserver
+let revealObserver
 let session=null
 let current={org:null,profile:null}
 let recovery=false
 let renderId=0
 let accountId=0
 let renderedLocation
-let themeTransition
 let themePreference='system'
 
-function setTheme(value) {
+function setTheme(value,animate=Boolean(value)) {
  if(value) themePreference=value
  try {
   if(value) localStorage.setItem('meucliente.theme',value)
@@ -41,21 +41,21 @@ function setTheme(value) {
  const dark=themePreference==='dark'||(themePreference==='system'&&media.matches)
  const html=document.documentElement
  const theme=dark?'dark':'light'
- if(html.dataset.theme && html.dataset.theme!==theme && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  html.classList.add('theme-transition')
-  clearTimeout(themeTransition)
-  themeTransition=setTimeout(()=>html.classList.remove('theme-transition'),300)
+ const apply=()=>{
+  html.dataset.theme=theme
+  document.querySelector('meta[name="theme-color"]').content=dark?'#131424':'#f7f8fc'
+  document.querySelectorAll('[data-theme-toggle]').forEach(button=>{
+   button.innerHTML=icon(dark?'sun':'moon',19)
+   button.setAttribute('aria-pressed',String(dark))
+   button.title=dark?'Usar tema claro':'Usar tema escuro'
+  })
  }
- html.dataset.theme=theme
- document.querySelector('meta[name="theme-color"]').content=dark?'#131424':'#f7f8fc'
- document.querySelectorAll('[data-theme-toggle]').forEach(button=>{
-  button.innerHTML=icon(dark?'sun':'moon',19)
-  button.setAttribute('aria-pressed',String(dark))
-  button.title=dark?'Usar tema claro':'Usar tema escuro'
- })
+ if(animate&&html.dataset.theme!==theme&&document.startViewTransition&&!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.startViewTransition(apply)
+ } else apply()
  return themePreference
 }
-media.addEventListener('change',()=>setTheme())
+media.addEventListener('change',()=>setTheme(undefined,true))
 setTheme()
 
 function setRecovery(value) {
@@ -107,7 +107,7 @@ function problem(message) {
  return `<div class="panel error-panel">${empty('Algo deu errado',e(message),'circle-alert')}<button class="button secondary" data-retry type="button">Tentar novamente</button></div>`
 }
 async function render(focus=false) {
- landingObserver?.disconnect()
+ revealObserver?.disconnect()
  const id=++renderId
  renderedLocation=location.pathname+location.search
  const path=location.pathname.replace(/\/$/,'')||'/'
@@ -117,7 +117,6 @@ async function render(focus=false) {
  let bind
  if(path==='/') {
   root.innerHTML=landing()
-  landingObserver=observeLandingMotion(root)
  }
  else if(['/privacidade','/termos'].includes(path)) root.innerHTML=legal(path)
  else if(!supabase&&(privatePath||authRoutes.includes(path)||path==='/onboarding')) root.innerHTML=pending()
@@ -167,6 +166,7 @@ async function render(focus=false) {
  } else root.innerHTML=`<main id="principal" class="legal">${notFound('/')}</main>`
  const footerTarget=root.querySelector('.app-body')??root
  footerTarget.insertAdjacentHTML('beforeend',siteFooter())
+ revealObserver=observeReveals(root)
  bind?.()
  setTheme()
  if(focus) {
@@ -182,9 +182,9 @@ root.addEventListener('click',async event=>{
  const anchor=event.target.closest('a[data-route]')
  if(anchor&&event.button===0&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey) {event.preventDefault();go(anchor.href)}
  if(event.target.closest('[data-theme-toggle]')) {
-  setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')
+  const preference=setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')
   const selector=root.querySelector('#theme-choice select')
-  if(selector) selector.value=setTheme()
+  if(selector) selector.value=preference
  }
  if(event.target.closest('[data-retry]')) start()
  const logout=event.target.closest('[data-logout]')
