@@ -169,11 +169,9 @@ async function render(focus=false) {
  footerTarget.insertAdjacentHTML('beforeend',siteFooter())
  bind?.()
  setTheme()
- if(focus) {
-  const main=root.querySelector('main')
-  main?.setAttribute('tabindex','-1')
-  if(!document.querySelector('#dialog').open) main?.focus({preventScroll:true})
- }
+ const main=root.querySelector('main')
+ main?.setAttribute('tabindex','-1')
+ if(focus&&!document.querySelector('#dialog').open) main?.focus({preventScroll:true})
 }
 function notFound(back) {
  return `<section class="panel error-panel"><h1>Página indisponível</h1>${link(back,'Voltar ao início','button secondary')}</section>`
@@ -233,7 +231,7 @@ async function start() {
   await refresh()
   await render()
  } catch(error) {
-  root.innerHTML=`<main id="principal" class="legal">${problem(error.message)}</main>`
+  root.innerHTML=`<main id="principal" class="legal" tabindex="-1">${problem(error.message)}</main>`
  }
 }
 if(supabase) {

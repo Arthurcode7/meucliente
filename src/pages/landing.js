@@ -34,8 +34,8 @@ const faq = [
  ['Posso baixar meus dados?','Você pode exportar os clientes da sua empresa em CSV na área de configurações.']
 ]
 export function landing() {
- return `<header class="site-header"><div class="site-wrap header-inner">${logo()}<nav aria-label="Navegação principal">${menu.map(([id,name])=>`<a href="#${id}">${name}</a>`).join('')}</nav><div class="header-actions">${themeButton()}${link('/entrar','Entrar','button ghost')}${link('/cadastro','Criar conta','button primary')}</div></div></header>
- <main id="principal">
+ return `<header class="site-header landing-header"><div class="site-wrap header-inner">${logo()}<nav aria-label="Navegação principal">${menu.map(([id,name])=>`<a href="#${id}">${name}</a>`).join('')}</nav><div class="header-actions">${themeButton()}${link('/entrar','Entrar','button ghost')}${link('/cadastro','Criar conta','button primary')}</div></div></header>
+ <main id="principal" class="landing-content">
  <section class="hero"><div class="site-wrap hero-grid"><div class="hero-copy">
   <span class="hero-kicker">${icon('briefcase-business',16)} CRM para pequenos negócios</span>
   <h1>Seus clientes,<br> <em>em um só lugar.</em></h1>
