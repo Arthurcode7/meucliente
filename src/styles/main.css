@@ -50,8 +50,6 @@ a,button,input,select,textarea,summary { -webkit-tap-highlight-color: transparen
 :focus-visible { outline: 3px solid var(--primary-text); outline-offset: 3px }
 main:focus { outline: none }
 [hidden] { display: none !important }
-.skip { position: fixed; top: 8px; left: 8px; z-index: 20; transform: translateY(-150%); background: var(--surface); padding: 10px 16px }
-.skip:focus { transform: none }
 #app:not(.workspace) { min-height:100vh; min-height:100svh; display:flex; flex-direction:column }
 #app > .auth-wrap { min-height:0; flex:1 }
 #app > .site-footer { margin-top:auto }

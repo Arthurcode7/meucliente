@@ -17,17 +17,6 @@ for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:39
   expect(errors).toEqual([])
  })
 }
-test('atalho de teclado foca o conteúdo principal no primeiro acesso',async({page})=>{
- await page.goto('/')
- await expect(page.getByRole('heading',{name:'Seus clientes, em um só lugar.'})).toBeVisible()
- await page.keyboard.press('Tab')
- await expect(page.getByRole('link',{name:'Pular para o conteúdo'})).toBeFocused()
- await page.keyboard.press('Enter')
- await expect(page.getByRole('main')).toBeFocused()
- await page.keyboard.press('Tab')
- await expect(page.getByRole('link',{name:'Começar grátis'})).toBeFocused()
-})
-
 test('tema persiste, botão funciona por teclado e foco segue a navegação',async({page})=>{
  await page.emulateMedia({colorScheme:'light'})
  await page.goto('/')
