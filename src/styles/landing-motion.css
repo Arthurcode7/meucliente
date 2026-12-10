@@ -13,20 +13,6 @@
 .primary:active,.secondary:active,.ghost:active,.icon-button:active { transform: translateY(1px) }
 .faq summary:hover { color:var(--primary-text) }
 
-:is(.landing-header,.landing-content) .button {
-  min-height:44px;
-  border-radius:11px;
-}
-.landing-header .icon-button { width:44px; min-height:44px }
-.landing-content .button.large { min-height:54px; padding-inline:22px }
-.landing-content .primary { border-color:color-mix(in srgb,var(--primary-hover) 70%,var(--ink)) }
-.landing-content .secondary {
-  border-color:var(--line);
-  border-color:color-mix(in srgb,var(--primary-text) 24%,var(--line));
-}
-.landing-content .secondary:hover { border-color:var(--primary-text) }
-.landing-content .primary:active { box-shadow:0 2px 4px #4330cb28 }
-
 @media (hover:hover) and (pointer:fine) {
   .features article:hover,.price-card:hover {
     transform: translateY(-3px) scale(1.015);
@@ -39,11 +25,6 @@
 }
 
 @media (prefers-reduced-motion:no-preference) {
-  @media (hover:hover) and (pointer:fine) {
-    .hero-actions .primary svg { transition:transform 180ms ease-out }
-    .hero-actions .primary:hover svg { transform:translateX(3px) }
-  }
-
   [data-landing-motion]:not([data-landing-motion=group]).motion-visible,
   [data-landing-motion=group] > .motion-visible {
     animation: landing-enter 320ms cubic-bezier(.2,.7,.3,1) var(--entry-delay,0ms) backwards;
