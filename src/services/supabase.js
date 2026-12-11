@@ -16,7 +16,7 @@ const messages = {
   user_already_exists:'Já existe uma conta para este e-mail.',
   weak_password:'Escolha uma senha mais forte.',
   same_password:'Escolha uma senha diferente da atual.',
-  email_address_not_authorized:'O serviço de e-mail ainda não permite enviar para este endereço. Para testar o beta, use o e-mail da equipe no Supabase.',
+  email_address_not_authorized:'O serviço de e-mail ainda não permite enviar para este endereço.',
   email_address_invalid:'Confira o endereço de e-mail e tente novamente.',
   over_email_send_rate_limit:'Aguarde alguns minutos antes de solicitar outro e-mail.',
   otp_expired:'O link expirou. Solicite um novo e-mail.',

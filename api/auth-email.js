@@ -78,7 +78,7 @@ export function createAuthEmailHandler(env = process.env, sendEmail, pause = wai
     const from = env.RESEND_FROM_EMAIL?.trim() || 'Arthur <onboarding@resend.dev>'
     if (/@resend\.dev\b/i.test(from)
       && recipient.toLowerCase() !== env.RESEND_TEST_RECIPIENT?.trim().toLowerCase()) {
-      return response(403, 'Destinatário fora do ambiente de teste.')
+      return response(403, 'O serviço de e-mail não pode enviar para este endereço.')
     }
 
     try {

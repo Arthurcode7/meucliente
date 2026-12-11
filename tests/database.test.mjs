@@ -5,6 +5,8 @@ import { PGlite } from '@electric-sql/pglite'
 
 const fixture=new URL('../supabase/tests/auth-fixture.sql',import.meta.url)
 const migration=new URL('../supabase/migrations/20261207000100_initial.sql',import.meta.url)
+const pixMigration=new URL('../supabase/migrations/20261210235727_mercado_pago_pix.sql',import.meta.url)
+const pixRollback=new URL('../supabase/rollbacks/mercado_pago_pix.sql',import.meta.url)
 const a='10000000-0000-4000-8000-000000000001'
 const b='20000000-0000-4000-8000-000000000002'
 const member='30000000-0000-4000-8000-000000000003'
@@ -14,6 +16,8 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
  t.after(()=>db.close())
  await db.exec(await readFile(fixture,'utf8'))
  await db.exec(await readFile(migration,'utf8'))
+ await db.exec('create role service_role bypassrls')
+ await db.exec(await readFile(pixMigration,'utf8'))
  const sql=async(text,params=[]) => (await db.query(text,params)).rows
  const one=async(text,params=[]) => (await sql(text,params))[0]?.value
  async function act(user) {
@@ -134,5 +138,37 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   assert.deepEqual(await sql('select id from organizations'),[])
   await act(b)
   assert.equal((await owned(orgB)).customers[0].id,customerB)
+ })
+ await t.test('Pix isola pagamento, protege auditoria e aplica estados em ordem', async()=>{
+  await db.exec('set role service_role')
+  const pix=await one(
+   `insert into pix_payments (organization_id,request_key,mode,amount_cents,payer_email,expires_at)
+    values ($1,gen_random_uuid(),'sandbox',590,'contato@example.invalid',now()+interval '24 hours') returning id as value`,
+   [orgB]
+  )
+  async function deliver(digest,status,date,amount=590) {
+   await sql("insert into pix_webhook_events (event_key,provider_id,payload) values ($1,'12345','{}') on conflict do nothing",[digest])
+   return sql("select apply_pix_snapshot($1,'12345','sandbox',$2,$3,$4,$5)",[pix,amount,status,date,digest])
+  }
+  const event='a'.repeat(64)
+  await deliver(event,'approved','2026-12-10T10:00:10Z')
+  await deliver(event,'cancelled','2026-12-10T10:00:20Z')
+  await deliver('b'.repeat(64),'pending','2026-12-10T10:00:01Z')
+  await assert.rejects(deliver('c'.repeat(64),'approved','2026-12-10T10:00:30Z',100),/divergente/)
+  assert.equal(await one('select count(*)::int as value from pix_webhook_events where processed_at is not null'),2)
+  await act(member)
+  assert.deepEqual(await sql('select id from pix_payments where id=$1',[pix]),[])
+  await act(b)
+  assert.equal(await one('select status as value from pix_payments where id=$1',[pix]),'approved')
+  await assert.rejects(sql('select payer_email from pix_payments'),denied)
+  await assert.rejects(sql('update pix_payments set amount_cents=1'),denied)
+  await assert.rejects(sql('select * from pix_webhook_events'),denied)
+  await assert.rejects(sql('select apply_pix_snapshot(null,null,null,null,null,null,null)'),denied)
+  await act(null)
+  await assert.rejects(sql('select id from pix_payments'),denied)
+  await db.exec('reset role')
+  await db.exec(await readFile(pixRollback,'utf8'))
+  assert.equal(await one("select to_regclass('public.pix_payments') as value"),null)
+  assert.equal((await sql('select id from organizations')).length,1)
  })
 })

@@ -1,6 +1,6 @@
 # Como receber pelas assinaturas do MeuCliente
 
-A landing apresenta R$ 5,90 mensais como preço previsto. O beta continua gratuito. Quando a cobrança for ativada, o cliente pagará pelo checkout do provedor. O provedor descontará as tarifas aplicáveis e disponibilizará o saldo para repasse à conta bancária cadastrada. Prazo de repasse, descontos, estornos e contestações dependem do contrato com o provedor.
+A landing apresenta R$ 5,90 mensais como preço previsto. A cobrança ainda não está disponível. Quando a cobrança for ativada, o cliente pagará via Pix. O provedor descontará as tarifas aplicáveis e disponibilizará o saldo para repasse à conta bancária cadastrada. Prazo de repasse, descontos, estornos e contestações dependem do contrato com o provedor.
 
 ## Escolha do provedor
 

@@ -4,7 +4,7 @@ import { supabase,rows,rpc } from '../services/supabase.js'
 import { remainingEmailWait,requestAuthEmail } from '../services/auth-email-cooldown.js'
 const modes = {
  '/entrar':['Entre na sua conta','Acesse o espaço de trabalho da sua empresa.','Entrar'],
- '/cadastro':['Crie sua conta','Comece a organizar seus clientes durante o beta.','Criar minha conta'],
+ '/cadastro':['Crie sua conta','Comece a organizar seus clientes.','Criar minha conta'],
  '/confirmar':['Confirme seu e-mail','Informe o e-mail do cadastro para pedir um novo link de confirmação.','Reenviar confirmação'],
  '/recuperar':['Recupere sua senha','Vamos enviar um link de redefinição para seu e-mail.','Enviar link'],
  '/redefinir':['Defina sua nova senha','Use pelo menos oito caracteres.','Salvar nova senha']

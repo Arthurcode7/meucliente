@@ -1,12 +1,14 @@
 # MeuCliente
 
-CRM em português brasileiro para pequenos negócios. O beta reúne cadastro de clientes, campos personalizados, tags, atendimentos e exportação em CSV. O plano Básico tem preço previsto de R$ 5,90/mês e limite inicial de 300 clientes ativos por empresa. O beta é gratuito e não coleta dados de cobrança.
+CRM em português brasileiro para pequenos negócios. O MeuCliente reúne cadastro de clientes, campos personalizados, tags, atendimentos e exportação em CSV. O plano Básico tem preço previsto de R$ 5,90/mês e limite inicial de 300 clientes ativos por empresa. A cobrança ainda não está disponível.
+
+O backend de pagamentos está documentado no [guia do Mercado Pago via Pix](docs/mercadopago.md).
 
 ## Stack e arquitetura
 
 A interface usa HTML semântico, JavaScript com ES Modules, Vite, Tailwind CSS e Lucide Icons. A Vercel serve os arquivos estáticos e hospeda a função de e-mail. O navegador usa o SDK oficial do Supabase para autenticação e operações no banco. Consultas e RPCs compartilham a camada de serviços. O PostgreSQL aplica autorização em todas as tabelas privadas por Row Level Security (RLS) e garante integridade entre entidades da mesma empresa com chaves estrangeiras compostas.
 
-A configuração inicial, a gravação de cliente com campos e tags e a atualização conjunta de perfil e empresa são operações transacionais no banco. O onboarding é idempotente por responsável. A assinatura beta é criada pela mesma transação, tem configuração por empresa e não pode ser alterada pelo cliente. A contagem de clientes ativos é aplicada no banco tanto no cadastro quanto na restauração.
+A configuração inicial, a gravação de cliente com campos e tags e a atualização conjunta de perfil e empresa são operações transacionais no banco. O onboarding é idempotente por responsável. O registro do plano é criada pela mesma transação, tem configuração por empresa e não pode ser alterada pelo cliente. A contagem de clientes ativos é aplicada no banco tanto no cadastro quanto na restauração.
 
 - `src/pages/` contém landing page, autenticação, onboarding, painel, clientes, atendimentos e configurações.
 - `src/main.js` gerencia navegação, proteção das rotas e ciclo de sessão.
@@ -100,8 +102,8 @@ O lint, o build, seis testes unitários, sete cenários SQL e seis testes de nav
 ## Limitações e próximos passos
 
 - O dashboard calcula novos clientes pelo relógio local e clientes atendidos nos últimos 30 dias pelo calendário do banco. O histórico recente de atividades reúne cadastros de clientes e registros de atendimentos.
-- O plano beta tem um único nível. A base admite papéis de responsável e colaborador, sem interface para gerenciar equipes ou trocar de empresa.
-- A busca prioriza simplicidade em volumes de beta. Para bases grandes, avalie índices de busca textual, paginação por cursor e exportação em lotes. A exportação atual gera um arquivo em memória e inclui todos os clientes da empresa, inclusive arquivados.
+- O plano tem um único nível. A base admite papéis de responsável e colaborador, sem interface para gerenciar equipes ou trocar de empresa.
+- A busca prioriza simplicidade em volumes pequenos. Para bases grandes, avalie índices de busca textual, paginação por cursor e exportação em lotes. A exportação atual gera um arquivo em memória e inclui todos os clientes da empresa, inclusive arquivados.
 - A exclusão é aplicada ao banco operacional. Políticas de retenção de backups, contato do operador e procedimento de atendimento a titulares precisam ser definidos antes do lançamento.
 - Aviso de privacidade e termos de uso são modelos iniciais. Evite armazenar documentos pessoais, informações médicas ou outros dados sensíveis nos campos personalizados.
 - Antes do lançamento, valide Auth e RLS com o Supabase real, revise entrega e recuperação de e-mail e faça uma revisão de desempenho e acessibilidade. Uma integração de cobrança futura deve atualizar a assinatura somente por um ambiente confiável.
