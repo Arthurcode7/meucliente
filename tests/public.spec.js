@@ -17,6 +17,44 @@ for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:39
   expect(errors).toEqual([])
  })
 }
+test('cabeçalho mantém ações e marca alinhadas, com links confortáveis para toque',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'})
+ await page.goto('/')
+ await page.evaluate(()=>document.fonts.ready)
+ for(const width of [320,360,375,390,768,1440]){
+  await page.setViewportSize({width,height:850})
+  const brand=await page.locator('.site-header .brand').boundingBox()
+  const actions=await page.locator('.header-actions').boundingBox()
+  expect(Math.abs(brand.y+brand.height/2-actions.y-actions.height/2)).toBeLessThan(2)
+  const links=await page.locator('.header-inner nav a').evaluateAll(items=>items.map(item=>item.offsetHeight))
+  expect(links).toHaveLength(4)
+  for(const height of links) expect(height).toBeGreaterThanOrEqual(44)
+  const fits=await page.locator('.hero-actions').evaluate(e=>e.scrollWidth<=e.clientWidth)
+  expect(fits).toBe(true)
+ }
+})
+
+test('o primeiro clique na pergunta continua válido enquanto a seção aparece',async({page})=>{
+ await page.setViewportSize({width:320,height:740})
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ await page.goto('/')
+ const question=page.getByText('Posso baixar meus dados?',{exact:true})
+ const point=await question.evaluate(async summary=>{
+  await document.fonts.ready
+  summary.scrollIntoView({behavior:'instant',block:'center'})
+  const rect=summary.getBoundingClientRect()
+  // Reproduz o clique no ponto escolhido antes da entrada, sem depender da velocidade da máquina.
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  for(const animation of summary.parentElement.getAnimations()) {
+   animation.pause()
+   animation.currentTime=0
+  }
+  return {x:rect.left+rect.width/2,y:rect.top+rect.height/2}
+ })
+ await page.mouse.click(point.x,point.y)
+ await expect(page.getByText('Você pode exportar os clientes da sua empresa',{exact:false})).toBeVisible()
+})
+
 test('tema persiste, botão funciona por teclado e foco segue a navegação',async({page})=>{
  await page.emulateMedia({colorScheme:'light'})
  await page.goto('/')
@@ -77,6 +115,7 @@ test('anima o hero e revela os recursos em sequência uma única vez',async({pag
  const features=page.locator('.features')
  const first=features.locator('article').first()
  await expect(first).not.toHaveClass(/motion-visible/)
+ await expect(first).toHaveCSS('opacity','1')
  await first.evaluate(card=>{
   card.addEventListener('animationstart',()=>{ card.dataset.starts=String(Number(card.dataset.starts??0)+1) })
  })
@@ -166,4 +205,101 @@ test('reenvios em duas abas compartilham o bloqueio e falha não inicia espera',
  await page.getByRole('button',{name:'Reenviar confirmação'}).click()
  await expect(other.getByRole('button',{name:'Reenviar confirmação'})).toBeDisabled()
  expect(attempts).toBe(2)
+})
+
+test('prévia organiza os contatos em sequência e o movimento não altera a área dos links',async({page})=>{
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ await page.setViewportSize({width:1440,height:900})
+ await page.goto('/')
+ await page.locator('.preview.motion-visible').waitFor()
+ const timings=await page.locator('.preview-row').evaluateAll(rows=>rows.map(row=>{
+  const css=getComputedStyle(row)
+  return [css.animationName,parseFloat(css.animationDelay),parseFloat(css.animationDuration)]
+ }))
+ expect(timings).toHaveLength(3)
+ for(const [i,[name,delay,duration]] of timings.entries()) {
+  expect(name).toBe('reveal-enter')
+  expect(duration).toBeLessThanOrEqual(.4)
+  if(i) expect(delay).toBeGreaterThan(timings[i-1][1])
+ }
+ const link=page.getByRole('link',{name:'Começar',exact:true})
+ const before=await link.boundingBox()
+ await link.hover()
+ await expect.poll(()=>link.locator('svg').evaluate(svg=>getComputedStyle(svg).transform)).not.toBe('none')
+ expect(await link.boundingBox()).toEqual(before)
+})
+
+test('preferência por menos movimento desativa entrada, hover animado e transição de tema',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce',colorScheme:'light'})
+ await page.goto('/')
+ await page.locator('.motion-emphasis').hover()
+ await page.getByRole('button',{name:'Alternar tema'}).click()
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+ await page.locator('.features article').last().hover()
+ expect(await page.evaluate(()=>document.getAnimations().length)).toBe(0)
+ await expect(page.locator('.motion-pending')).toHaveCount(0)
+})
+
+test('sem APIs de movimento a navegação, as seções e o tema continuam disponíveis',async({page})=>{
+ await page.addInitScript(()=>{
+  delete window.IntersectionObserver
+  Object.defineProperty(document,'startViewTransition',{value:undefined})
+ })
+ await page.emulateMedia({reducedMotion:'no-preference',colorScheme:'light'})
+ await page.goto('/')
+ await page.getByRole('button',{name:'Alternar tema'}).click()
+ await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+ await page.getByRole('link',{name:'Conhecer recursos'}).click()
+ await expect(page.locator('.features article').last()).toHaveCSS('opacity','1')
+ await expect(page.locator('.motion-pending')).toHaveCount(0)
+})
+
+test('páginas públicas abrem sem o SDK e o acesso à conta carrega sob demanda',async({page})=>{
+ const scripts=[]
+ page.on('request',request=>{
+  if(request.resourceType()==='script') scripts.push(new URL(request.url()).pathname)
+ })
+ await page.goto('/')
+ const loadAccount=()=>scripts.some(path=>/\/(account|supabase)(?:-[^/]+)?\.js$/.test(path))
+ await expect(page.locator('.hero')).toBeVisible()
+ await page.getByRole('link',{name:'Termos de uso'}).click()
+ await expect(page).toHaveTitle('Termos de uso — MeuCliente')
+ expect(loadAccount()).toBe(false)
+ await page.goBack()
+ await page.getByRole('link',{name:'Entrar',exact:true}).click()
+ await expect(page.getByRole('heading',{name:/Entre na sua conta|Configuração pendente/})).toBeVisible()
+ expect(loadAccount()).toBe(true)
+ await expect(page.locator('main')).toBeFocused()
+ await page.goBack()
+ await expect(page.locator('.hero')).toBeVisible()
+ await expect(page).toHaveTitle('MeuCliente — CRM para pequenos negócios')
+})
+
+test('voltar durante o download da conta mantém a página pública',async({page})=>{
+ let resume
+ const pending=new Promise(resolve=>{ resume=resolve })
+ await page.route(/\/account(?:-[^/]+)?\.js(?:\?.*)?$/,async route=>{
+  await pending
+  await route.continue()
+ })
+ await page.goto('/')
+ await page.getByRole('link',{name:'Criar conta',exact:true}).first().click()
+ await expect(page.locator('.skeleton')).toBeVisible()
+ await page.goBack()
+ await expect(page.locator('.hero')).toBeVisible()
+ const loaded=page.waitForResponse(/\/account(?:-[^/]+)?\.js(?:\?.*)?$/)
+ resume()
+ await loaded
+ await page.waitForLoadState('networkidle')
+ await expect(page.locator('.hero')).toBeVisible()
+ await expect(page).toHaveURL('/')
+})
+
+test('falha de download oferece nova tentativa sem expor o endereço do módulo',async({page})=>{
+ await page.route(/\/account(?:-[^/]+)?\.js(?:\?.*)?$/,route=>route.abort(),{times:1})
+ await page.goto('/entrar')
+ await expect(page.locator('.error-panel')).toContainText('Confira sua conexão')
+ await expect(page.locator('.error-panel')).not.toContainText('.js')
+ await page.getByRole('button',{name:'Tentar novamente'}).click()
+ await expect(page.getByRole('heading',{name:/Entre na sua conta|Configuração pendente/})).toBeVisible()
 })

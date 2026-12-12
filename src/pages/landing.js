@@ -27,6 +27,11 @@ const features = [
  ['message-circle','Atalho para WhatsApp','Abra uma conversa direto pelo telefone salvo no perfil.'],
  ['download','Exportação em CSV','Baixe seus registros com os campos personalizados da empresa.']
 ]
+const benefits = [
+ `Até ${plan.defaultCustomerLimit} clientes ativos`,
+ 'Campos personalizados, tags e pesquisa',
+ 'Histórico e atalho para WhatsApp'
+]
 const faq = [
  ['Preciso instalar algum aplicativo?','O MeuCliente funciona no navegador do celular, tablet ou computador.'],
  ['O MeuCliente funciona para o meu segmento?','Você pode adaptar os campos de cadastro e as tags à rotina da sua empresa.'],
@@ -45,8 +50,8 @@ export function landing() {
  </div>${demo()}</div></section>
  <section class="segment-strip" id="segmentos"><div class="site-wrap"><h2 data-reveal>Para quem faz o próprio negócio acontecer</h2><div class="segment-list" data-reveal-group>${[['scissors','Barbearias'],['sparkles','Salões de beleza'],['wrench','Oficinas'],['smartphone','Assistências técnicas'],['store','Lojas'],['briefcase-business','Prestadores de serviços']].map(([symbol,title])=>`<span>${icon(symbol,20)}${title}</span>`).join('')}</div></div></section>
  <section class="site-section site-wrap" id="recursos"><div class="section-heading" data-reveal><span>RECURSOS</span><h2>Menos planilhas. Mais atenção aos clientes.</h2><p>As ferramentas essenciais para organizar o dia a dia do seu negócio.</p></div><div class="features" data-reveal-group>${features.map(([symbol,title,description])=>`<article class="motion-card"><span class="feature-icon">${icon(symbol)}</span><h3>${title}</h3><p>${description}</p></article>`).join('')}</div></section>
- <section class="price-section" id="precos"><div class="site-wrap"><div class="section-heading" data-reveal><span>PLANOS</span><h2>Comece com o essencial</h2></div><article class="price-card motion-card" data-reveal><h3>${plan.name}</h3><p class="price">${plan.price} <small>/ mês</small></p><p>Preço previsto. A assinatura comercial será disponibilizada futuramente.</p><ul><li>Até ${plan.defaultCustomerLimit} clientes ativos</li><li>Campos personalizados, tags e pesquisa</li><li>Histórico e atalho para WhatsApp</li></ul>${link('/cadastro','Criar conta','button primary')}</article></div></section>
- <section class="site-section site-wrap" id="faq"><div class="section-heading" data-reveal><h2>Perguntas frequentes</h2></div><div class="faq" data-reveal-group>${faq.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></section>
+ <section class="price-section" id="precos"><div class="site-wrap"><div class="section-heading" data-reveal><span>PLANOS</span><h2>Comece com o essencial</h2></div><article class="price-card motion-card" data-reveal><h3>${plan.name}</h3><p class="price">${plan.price} <small>/ mês</small></p><p>Preço previsto. A assinatura comercial será disponibilizada futuramente.</p><ul>${benefits.map(item=>`<li>${icon('check',18)}${item}</li>`).join('')}</ul>${link('/cadastro','Criar conta','button primary')}</article></div></section>
+ <section class="site-section site-wrap" id="faq"><div class="section-heading" data-reveal><h2>Perguntas frequentes</h2></div><div class="faq" data-reveal-group>${faq.map(([q,a])=>`<details><summary>${q}${icon('plus')}</summary><p>${a}</p></details>`).join('')}</div></section>
  <section class="site-wrap"><div class="cta" data-reveal><h2>Seu próximo atendimento começa aqui.</h2>${link('/cadastro','Criar conta','button primary large')}</div></section>
  </main>`
 }

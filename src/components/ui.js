@@ -15,7 +15,7 @@ export const area = (label,name,value='',max=10000) => `<label>${label}<textarea
 export const select = (label,name,entries,current='',required=false) => `<label>${label}<select name="${name}" ${required?'required':''}>${entries.map(([value,text])=>`<option value="${e(value)}" ${String(current)===String(value)?'selected':''}>${e(text)}</option>`).join('')}</select></label>`
 export const formError = '<p class="form-error" role="alert" hidden></p>'
 export const heading = (title,subtitle='',actions='') => `<header class="page-heading"><div><h1>${title}</h1>${subtitle?`<p>${subtitle}</p>`:''}</div>${actions?`<div class="actions">${actions}</div>`:''}</header>`
-export const skeleton = () => '<div class="skeleton" aria-busy="true" aria-label="Carregando"></div>'
+export const skeleton = () => '<div class="skeleton" role="status"><span class="sr-only">Carregando…</span></div>'
 let timeout
 export function toast(message) {
   const element=document.querySelector('#toast')

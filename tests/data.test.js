@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { escape,phone,decimal,csv,localDate,canAccessPrivate } from '../src/utils/data.js'
+import { escape,phone,customNumber,decimal,csv,localDate,canAccessPrivate } from '../src/utils/data.js'
 
 test('escapa conteúdo interpolado em HTML',()=>{
  assert.equal(escape('<img src=x onerror="x"> & \'y\''),'&lt;img src=x onerror=&quot;x&quot;&gt; &amp; &#39;y&#39;')
@@ -13,6 +13,18 @@ test('normaliza números brasileiros, internacionais e prefixos de discagem',()=
   [' ','']
  ]) assert.equal(phone(entry),normalized||null)
  for(const invalid of ['123','+0 1234567','+55119texto','++5511999990000','1234567891234567']) assert.throws(()=>phone(invalid))
+})
+
+test('aceita valores numéricos que sobrevivem à serialização do cadastro',()=>{
+ for(const [input,want] of [['0',0],['-001.4500',-1.45],['.5',0.5],['1.00e-7',1e-7],['-2.5E+3',-2500],['9007199254740991',9007199254740991]]){
+  assert.equal(customNumber(input,'Leitura'),want)
+ }
+})
+
+test('impede arredondamento silencioso, estouro e perda de casas decimais no cadastro',()=>{
+ for(const input of ['9007199254740993','-9007199254740993','9007199254740992','0.1234567890123456789','1.0000000000000001','1e-500','1e500','abc']){
+  assert.throws(()=>customNumber(input,'Leitura'),/Leitura/,input)
+ }
 })
 
 test('mantém o valor decimal como texto até chegar ao PostgreSQL',()=>{

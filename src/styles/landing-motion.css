@@ -1,52 +1,19 @@
 :root {
-  --motion-ease: cubic-bezier(.2,.75,.25,1);
+  --motion-ease: cubic-bezier(.2,.72,.27,1);
+  --motion-arrive: cubic-bezier(.25,.32,.32,1);
   --motion-feedback: 180ms;
-  --motion-reveal: 480ms;
-  --motion-reveal-ease: cubic-bezier(.25,.4,.45,1);
+  --motion-reveal: 390ms;
   --motion-step: 45ms;
+  --entry-travel: 12px;
+  --entry-opacity: .52;
 }
 
 .hero {
   background-image: radial-gradient(ellipse at 77% 36%, #7763ed11, transparent 66%);
 }
-.header-inner nav a,.footer-links a,.brand-accent,.text-link,.faq summary,.app-nav-link,
-:is(a,button) svg {
-  transition: color var(--motion-feedback) var(--motion-ease), opacity var(--motion-feedback) var(--motion-ease);
-}
-:is(button,.button,.icon-button),.footer-links .footer-contact {
-  transition: background-color var(--motion-feedback) var(--motion-ease), color var(--motion-feedback) var(--motion-ease),
-    border-color var(--motion-feedback) var(--motion-ease), box-shadow var(--motion-feedback) var(--motion-ease),
-    filter var(--motion-feedback) var(--motion-ease), transform var(--motion-feedback) var(--motion-ease);
-}
-:is(.motion-card,.metric) {
-  transition: transform 210ms var(--motion-ease), box-shadow 210ms var(--motion-ease), border-color 210ms var(--motion-ease);
-}
-.motion-emphasis {
-  text-decoration: underline transparent .045em;
-  text-underline-offset: .15em;
-  transition: text-decoration-color var(--motion-feedback) var(--motion-ease);
-}
-.faq summary:hover { color:var(--primary-text) }
-
-:is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true]):active {
-  filter: brightness(.93);
-}
+.faq summary:hover { color: var(--primary-text) }
 :is(.button,.icon-button):not(:disabled,[aria-disabled=true]):active {
   box-shadow: inset 0 2px 4px #15122b24;
-}
-
-@media (hover:hover) and (pointer:fine) {
-  :is(.motion-card,.metric):hover {
-    box-shadow: var(--shadow-raised);
-    border-color: var(--primary-text);
-    border-color: color-mix(in srgb, var(--primary-text) 38%, var(--line));
-  }
-  .motion-emphasis:hover { text-decoration-color: currentColor }
-  :is(.header-inner nav a,.text-link,.app-nav-link):hover svg { opacity: .78 }
-  :is(.secondary,.icon-button):not(:disabled,[aria-disabled=true],:active):hover {
-    box-shadow: 0 3px 8px #15122b18;
-  }
-  .primary:not(:disabled,[aria-disabled=true],:active):hover { box-shadow: 0 6px 14px #4330cb45 }
 }
 
 @media (hover:none) and (pointer:coarse) {
@@ -56,60 +23,106 @@
 }
 
 @media (prefers-reduced-motion:no-preference) {
-  @media (hover:hover) and (pointer:fine) {
-    :is(.motion-card,.metric):hover { transform: translateY(-2px) scale(1.015) }
-    :is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true],:active):hover {
-      transform: translateY(-1px);
-    }
-  }
-  :is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true]):active {
-    transform: translateY(1px) scale(.985);
-  }
-
   .motion-visible,[data-enter] {
-    animation: reveal-enter var(--motion-reveal) var(--motion-reveal-ease) var(--entry-delay,0ms) backwards;
+    animation: reveal-enter var(--motion-reveal) var(--motion-arrive) var(--entry-delay,0ms) backwards;
   }
+  .motion-second { --entry-delay: var(--motion-step) }
+  .motion-later { --entry-delay: calc(2 * var(--motion-step)) }
+
   [data-enter] {
-    --motion-reveal: 420ms;
-    --entry-travel: 8px;
-    --entry-opacity: .82;
+    --motion-reveal: 360ms;
+    --entry-travel: 6px;
+    --entry-opacity: .9;
   }
   .hero-copy > p { --entry-delay: 30ms }
-  .hero-actions { --entry-delay: 60ms }
+  .hero-actions { --entry-delay: 60ms; --entry-travel: 0px }
   .hero-notes { --entry-delay: 90ms }
-
-  :is([data-reveal-group],.metrics,.dashboard-grid,.settings-grid) > :nth-child(2) { --entry-delay: var(--motion-step) }
-  :is([data-reveal-group],.metrics,.dashboard-grid,.settings-grid) > :nth-child(3) { --entry-delay: calc(2 * var(--motion-step)) }
-  :is([data-reveal-group],.metrics,.dashboard-grid,.settings-grid) > :nth-child(n+4) { --entry-delay: calc(3 * var(--motion-step)) }
-  :is(.app-content,.auth-wrap) .motion-visible {
-    --motion-reveal: 340ms;
-    --entry-travel: 6px;
-    --entry-opacity: .82;
+  .preview { --entry-opacity: .76; --entry-travel: 8px }
+  .preview .preview-row { --entry-opacity: .32; --entry-travel: 5px }
+  .preview.motion-pending .preview-row { opacity: 0 }
+  .preview.motion-visible .preview-row {
+    animation: reveal-enter 320ms var(--motion-arrive) 60ms backwards;
   }
-  .faq details[open] > p {
-    --entry-travel: 4px;
-    animation: reveal-enter 180ms var(--motion-ease);
+  .preview.motion-visible .preview-row:nth-last-child(2) { animation-delay: 115ms }
+  .preview.motion-visible .preview-row:last-child { animation-delay: 170ms }
+
+  /* Alvos de toque ficam estáveis durante a entrada, inclusive no primeiro clique. */
+  :is(.faq details,.cta,.price-card,.site-footer,.auth-card,main.legal,.app-content .panel,.page-heading) {
+    --entry-travel: 0px;
+    --entry-opacity: .9;
+    --motion-reveal: 240ms;
+  }
+  .app-content .metric { --entry-travel: 6px; --motion-reveal: 310ms }
+  .faq details[open] > p { animation: fade-in 180ms var(--motion-ease) }
+  dialog[open] { animation: fade-in 160ms var(--motion-ease) }
+  #toast { transition: transform var(--motion-feedback) var(--motion-ease), opacity var(--motion-feedback) }
+  .skeleton { animation: fade-in 200ms var(--motion-ease) }
+
+  :is(button,.button,.icon-button,.footer-contact) {
+    transition: transform var(--motion-feedback) var(--motion-ease);
+  }
+  :is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true]):active {
+    transform: translateY(1px) scale(.987);
+  }
+  .faq summary svg { transition: transform 200ms var(--motion-ease) }
+
+  @media (hover:hover) and (pointer:fine) {
+    :is(.motion-card,.metric) { position: relative }
+    :is(.motion-card,.metric)::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      pointer-events: none;
+      border-radius: inherit;
+      border: 1px solid color-mix(in srgb, var(--primary-text) 38%, var(--line));
+      box-shadow: var(--shadow-raised);
+      opacity: 0;
+      transition: opacity 210ms var(--motion-ease);
+    }
+    :is(.motion-card,.metric):hover::before { opacity: 1 }
+    :is(.motion-card,.metric) .feature-icon,.hero-actions svg,.footer-contact-icon,
+    :is(.text-link,.app-nav-link,.icon-button,.footer-legal-link) svg {
+      transition: transform var(--motion-feedback) var(--motion-ease);
+    }
+    :is(.motion-card,.metric):hover .feature-icon { transform: translateY(-2px) scale(1.04) }
+    .hero-actions .primary:hover svg,.footer-legal-link:hover svg { transform: translateX(3px) }
+    .back a:hover svg { transform: translateX(-2px) }
+    :is(.app-nav-link,.icon-button):hover svg,.footer-contact:hover .footer-contact-icon { transform: scale(1.08) }
+    .motion-emphasis,.header-inner nav a { position: relative }
+    .header-inner nav a:hover { text-decoration: none }
+    .motion-emphasis::after,.header-inner nav a::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 .01em;
+      height: max(2px,.045em);
+      border-radius: 1em;
+      background: currentColor;
+      opacity: 0;
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 230ms var(--motion-ease), opacity 180ms;
+    }
+    .header-inner nav a::after { bottom: 6px }
+    .motion-emphasis:hover::after,.header-inner nav a:hover::after { transform: scaleX(1); opacity: 1 }
   }
 
+  /* A imagem anterior fica atrás da nova até o fim da troca. */
   ::view-transition-group(root),::view-transition-old(root),::view-transition-new(root) {
     animation: none;
     mix-blend-mode: normal;
   }
-  ::view-transition-new(root) {
-    animation: theme-reveal 245ms var(--motion-ease) both;
-  }
+  ::view-transition-new(root) { animation: fade-in 250ms ease-in-out both }
 
-  @media(max-width:500px) {
-    :root { --motion-step: 30ms }
+  @media (max-width:580px) {
+    :root { --motion-step: 30ms; --entry-travel: 8px }
   }
 }
 
 @keyframes reveal-enter {
-  from { opacity:var(--entry-opacity,.58); translate:0 var(--entry-travel,20px) }
-  to { opacity:1; translate:0 0 }
+  from { opacity: var(--entry-opacity); transform: translateY(var(--entry-travel)) }
+  to { opacity: 1; transform: none }
 }
-
-@keyframes theme-reveal {
-  from { clip-path: inset(0 0 100% 0) }
-  to { clip-path: inset(0) }
+@keyframes fade-in {
+  from { opacity: 0 }
+  to { opacity: 1 }
 }

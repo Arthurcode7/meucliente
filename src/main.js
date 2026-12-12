@@ -6,15 +6,10 @@ import { logo,icon,link,themeButton,skeleton,empty,toast } from './components/ui
 import { siteFooter } from './components/site-footer.js'
 import { landing,legal } from './pages/landing.js'
 import { observeReveals } from './components/reveal.js'
-import { authPage,bindAuth,pending,onboarding,bindOnboarding } from './pages/auth.js'
-import { dashboard } from './pages/dashboard.js'
-import { customers,bindCustomers,clearCustomerSearch,customerEditor,bindCustomerEditor,customerProfile,bindCustomerProfile } from './pages/customers.js'
-import { interactions,bindHistory } from './pages/interactions.js'
-import { settings,bindSettings } from './pages/settings.js'
-import { supabase,account,rows } from './services/supabase.js'
 import { escape as e,canAccessPrivate,initials } from './utils/data.js'
 
 const root=document.querySelector('#app')
+const homeTitle=document.title
 const media=matchMedia('(prefers-color-scheme: dark)')
 const authRoutes=['/entrar','/cadastro','/confirmar','/recuperar','/redefinir']
 const nav=[
@@ -24,6 +19,8 @@ const nav=[
 const uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const customerRoute=new RegExp('^/app/clientes/('+uuid+')(/editar)?$','i')
 let revealObserver
+let accountPages
+let customerPages
 let session=null
 let current={org:null,profile:null}
 let recovery=false
@@ -68,7 +65,7 @@ function clearSessionView() {
  session=null
  current={org:null,profile:null}
  setRecovery(false)
- clearCustomerSearch()
+ customerPages?.clearCustomerSearch()
  if(root.classList.contains('workspace')) {
   document.querySelector('#dialog').close()
   root.innerHTML=skeleton()
@@ -76,6 +73,7 @@ function clearSessionView() {
 }
 async function refresh() {
  const id=++accountId
+ const {supabase,rows,account}=accountPages
  const next=supabase ? (await rows(supabase.auth.getSession())).session : null
  const state=next&&!recovery?await account(next.user):{org:null,profile:null}
  if(id===accountId) {
@@ -84,17 +82,31 @@ async function refresh() {
   if(!next&&recovery) setRecovery(false)
  }
 }
-function go(path,{replace=false}={}) {
+function locationKey() {
+ return location.pathname+location.search+'#'+(history.state?.customerSearch??'')
+}
+function go(path,{replace=false,state}={}) {
  const target=new URL(path,location.origin)
  if(target.origin!==location.origin) return
+ // A pesquisa acompanha a paginação e a volta do perfil até uma nova busca.
+ const withinCustomers=target.pathname==='/app/clientes'||target.pathname.startsWith('/app/clientes/')
+ const nextState=state??(withinCustomers&&history.state?.customerSearch?{customerSearch:history.state.customerSearch}:{})
  const dialog=document.querySelector('#dialog')
  if(dialog.open) dialog.close()
- history[replace?'replaceState':'pushState']({},'',target.pathname+target.search+target.hash)
+ history[replace?'replaceState':'pushState'](nextState,'',target.pathname+target.search+target.hash)
  window.scrollTo(0,0)
- return render(true)
+ return navigate(true)
 }
 function context() {
- return {...current,session,query:new URLSearchParams(location.search),go,reload:()=>render(),refresh,setRecovery,theme:setTheme}
+ const query=new URLSearchParams(location.search)
+ function consumeQuery(key) {
+  query.delete(key)
+  const url=new URL(location.href)
+  url.searchParams.delete(key)
+  history.replaceState(history.state,'',url)
+  renderedLocation=locationKey()
+ }
+ return {...current,session,query,consumeQuery,go,reload:()=>render(),refresh,setRecovery,theme:setTheme}
 }
 function shell(ctx,path) {
  const links=nav.map(([href,label,name])=>{
@@ -103,16 +115,31 @@ function shell(ctx,path) {
  }).join('')
  return `<div class="app-shell"><aside class="sidebar">${logo('/app')}<span class="sidebar-label">ESPAÇO DE TRABALHO</span><nav aria-label="Menu do CRM">${links}</nav><div class="sidebar-account"><span class="avatar">${e(initials(ctx.org.name))}</span><div><strong>${e(ctx.org.name)}</strong><small>${e(ctx.org.segment)}</small></div></div></aside><div class="app-body"><header class="app-topbar"><div class="mobile-brand">${logo('/app')}</div><span class="app-crumb">Meu espaço <span>/</span> ${nav.find(([href])=>href===path||href!=='/app'&&path.startsWith(href))?.[1]??'CRM'}</span><div class="actions">${themeButton()}<button type="button" class="icon-button logout" data-logout aria-label="Sair da conta" title="Sair da conta">${icon('log-out',19)}</button></div></header><main id="principal" class="app-content" tabindex="-1">${skeleton()}</main></div></div>`
 }
-function problem(message) {
- return `<div class="panel error-panel">${empty('Algo deu errado',e(message),'circle-alert')}<button class="button secondary" data-retry type="button">Tentar novamente</button></div>`
+// O título identifica a tela sem gravar nomes de pessoas no histórico.
+function pageTitle(path) {
+ if(path==='/') return homeTitle
+ const customer=path.match(customerRoute)
+ const label=path==='/app/clientes/novo'?'Novo cliente':
+  customer?.[2]?'Editar cliente':
+  customer?'Perfil do cliente':
+  nav.find(([href])=>path===href)?.[1]??root.querySelector('main h1')?.textContent
+ return label?label+' — MeuCliente':homeTitle
+}
+function problem(message,reload=false) {
+ return `<div class="panel error-panel">${empty('Algo deu errado',e(message),'circle-alert')}<button class="button secondary" data-retry="${reload?'reload':'refresh'}" type="button">Tentar novamente</button></div>`
+}
+function moduleProblem() {
+ // O navegador pode guardar a falha de um import até o próximo carregamento.
+ return problem('Não foi possível carregar a página. Confira sua conexão e tente novamente.',true)
 }
 async function render(focus=false) {
  revealObserver?.disconnect()
  const id=++renderId
- renderedLocation=location.pathname+location.search
+ renderedLocation=locationKey()
  const path=location.pathname.replace(/\/$/,'')||'/'
  const privatePath=path==='/app'||path.startsWith('/app/')
  const ctx=context()
+ const {supabase,authPage,bindAuth,pending,onboarding,bindOnboarding,dashboard}=accountPages??{}
  root.classList.toggle('workspace',privatePath&&Boolean(ctx.org))
  let bind
  if(path==='/') {
@@ -137,33 +164,42 @@ async function render(focus=false) {
    root.innerHTML=shell(ctx,path)
    setTheme()
    const main=root.querySelector('main')
+   const customer=path.match(customerRoute)
+   let page
+   let moduleReady=false
    try {
+    if(path==='/app/clientes'||path==='/app/clientes/novo'||customer) {
+     customerPages??=await import('./pages/customers.js')
+    } else if(path==='/app/atendimentos') page=await import('./pages/interactions.js')
+    else if(path==='/app/configuracoes') page=await import('./pages/settings.js')
+    moduleReady=true
+    if(id!==renderId) return
     let html
-    const customer=path.match(customerRoute)
     if(path==='/app') html=await dashboard(ctx)
-    else if(path==='/app/clientes') { html=await customers(ctx); bind=()=>bindCustomers(ctx) }
+    else if(path==='/app/clientes') { html=await customerPages.customers(ctx); bind=()=>customerPages.bindCustomers(ctx) }
     else if(path==='/app/clientes/novo'||customer?.[2]) {
      const customerId=customer?.[1]??null
-     const result=await customerEditor(ctx,customerId)
-     html=result.html;bind=()=>bindCustomerEditor(ctx,customerId,result)
+     const result=await customerPages.customerEditor(ctx,customerId)
+     html=result.html;bind=()=>customerPages.bindCustomerEditor(ctx,customerId,result)
     } else if(customer) {
-     const result=await customerProfile(ctx,customer[1])
-     html=result.html;bind=()=>bindCustomerProfile(ctx,result)
+     const result=await customerPages.customerProfile(ctx,customer[1])
+     html=result.html;bind=()=>customerPages.bindCustomerProfile(ctx,result)
     } else if(path==='/app/atendimentos') {
-     const result=await interactions(ctx)
-     html=result.html;bind=()=>bindHistory(ctx,result.list)
+     const result=await page.interactions(ctx)
+     html=result.html;bind=()=>page.bindHistory(ctx,result.list)
     } else if(path==='/app/configuracoes') {
-     const result=await settings(ctx)
-     html=result.html;bind=()=>bindSettings(ctx,result)
+     const result=await page.settings(ctx)
+     html=result.html;bind=()=>page.bindSettings(ctx,result)
     } else html=notFound('/app')
     if(id!==renderId) return
     main.innerHTML=html
    } catch(error) {
     if(id!==renderId) return
-    main.innerHTML=problem(error.message)
+    main.innerHTML=moduleReady?problem(error.message):moduleProblem()
    }
   }
  } else root.innerHTML=`<main id="principal" class="legal">${notFound('/')}</main>`
+ document.title=pageTitle(path)
  const footerTarget=root.querySelector('.app-body')??root
  footerTarget.insertAdjacentHTML('beforeend',siteFooter())
  revealObserver=observeReveals(root)
@@ -186,9 +222,14 @@ root.addEventListener('click',async event=>{
   const selector=root.querySelector('#theme-choice select')
   if(selector) selector.value=preference
  }
- if(event.target.closest('[data-retry]')) start()
+ const retry=event.target.closest('[data-retry]')
+ if(retry) {
+  if(retry.dataset.retry==='reload') location.reload()
+  else start()
+ }
  const logout=event.target.closest('[data-logout]')
  if(logout) {
+  const {supabase,rows}=accountPages
   logout.disabled=true
   try {
    await rows(supabase.auth.signOut({scope:'local'}))
@@ -198,13 +239,13 @@ root.addEventListener('click',async event=>{
  }
 })
 window.addEventListener('popstate',()=>{
- if(renderedLocation!==location.pathname+location.search) {
+ if(renderedLocation!==locationKey()) {
   document.querySelector('#dialog').close()
-  render(true)
+  navigate(true)
  }
 })
 
-async function processAuthLink() {
+async function processAuthLink({supabase,rows}) {
  if(!supabase) return
  const url=new URL(location.href)
  const token=url.searchParams.get('token_hash')
@@ -228,19 +269,34 @@ async function processAuthLink() {
  } catch(error) { toast(error.message) }
 }
 
-async function start() {
+async function start(focus=false) {
  try {
   await refresh()
-  await render()
+  await render(focus)
  } catch(error) {
   root.innerHTML=`<main id="principal" class="legal">${problem(error.message)}</main>`
  }
 }
-if(supabase) {
+async function navigate(focus=false) {
+ const path=location.pathname.replace(/\/$/,'')||'/'
+ if(accountPages||['/','/termos','/privacidade'].includes(path)) return render(focus)
+ // O SDK e o CRM ficam fora do carregamento da apresentação e das páginas legais.
+ const id=++renderId
+ renderedLocation=locationKey()
  root.innerHTML=`<main id="principal" class="legal">${skeleton()}</main>`
+ try {
+  const pages=await import('./pages/account.js')
+  if(id!==renderId) return
+  accountPages=pages
+ } catch {
+  if(id===renderId) root.innerHTML=`<main id="principal" class="legal">${moduleProblem()}</main>`
+  return
+ }
+ const {supabase}=accountPages
+ if(!supabase) return start(focus)
  recovery=sessionStorage.getItem('meucliente.recovery')==='1'
- await processAuthLink()
- await start()
+ await processAuthLink(accountPages)
+ await start(focus)
  supabase.auth.onAuthStateChange((event,next)=>{
   if(event==='SIGNED_OUT'){
    clearSessionView()
@@ -250,8 +306,9 @@ if(supabase) {
    if(session.user.id===next.user.id) session=next
    else {
     clearSessionView()
-    setTimeout(start,0)
+    setTimeout(()=>start(),0)
    }
   }
  })
-} else await start()
+}
+await navigate()

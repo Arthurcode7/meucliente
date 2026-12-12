@@ -28,6 +28,24 @@ export function phone(value) {
   if (!/^[1-9]\d{6,14}$/.test(digits)) throw new Error('Confira o telefone e o código do país.')
   return '+'+digits
 }
+// Compara dígitos e posição decimal sem perder casas na conversão para JSON.
+function normalizedDigits(raw) {
+ const [mantissa,exponent='0']=raw.toLowerCase().split('e')
+ const [whole,fraction='']=mantissa.replace(/^[+-]/,'').split('.')
+ const digits=(whole+fraction).replace(/^0+/,'')
+ if(!digits) return '0'
+ return digits.replace(/0+$/,'')+'e'+(digits.length-fraction.length+Number(exponent))
+}
+export function customNumber(raw,name) {
+ const value=Number(raw)
+ if(!Number.isFinite(value)||!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)) {
+  throw new Error('Informe um número válido em '+name+'.')
+ }
+ if(Math.abs(value)>Number.MAX_SAFE_INTEGER||normalizedDigits(raw)!==normalizedDigits(String(value))) {
+  throw new Error('O valor de '+name+' perderia precisão. Use menos dígitos ou um campo de texto para códigos longos.')
+ }
+ return value
+}
 export function decimal(value) {
   const normalized = value.trim().replace(',','.')
   if (!normalized) return null
