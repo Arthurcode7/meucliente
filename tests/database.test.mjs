@@ -19,6 +19,7 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
  await db.exec('create role service_role bypassrls')
  await db.exec(await readFile(pixMigration,'utf8'))
  await db.exec(await readFile(new URL('../supabase/migrations/20261212150000_segment_fields.sql',import.meta.url),'utf8'))
+ await db.exec(await readFile(new URL('../supabase/migrations/20261212200000_confirm_segment_removal.sql',import.meta.url),'utf8'))
  const sql=async(text,params=[]) => (await db.query(text,params)).rows
  const one=async(text,params=[]) => (await sql(text,params))[0]?.value
  async function act(user) {
@@ -155,6 +156,33 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   await change('Oficina mecânica','Outros',[plateId],[fieldB],[])
   assert.equal((await owned(orgB)).customers[0].values[fieldB],'B')
   assert.equal(await one('select active as value from custom_field_definitions where id=$1',[fieldB]),true)
+ })
+ await t.test('exclusão confirmada afeta apenas os campos exclusivos da empresa e preserva histórico',async()=>{
+  await act(b)
+  await sql("select update_settings($1,'Responsável','Empresa B','Oficina mecânica',null)",[orgB])
+  await sql("update custom_field_definitions set active=true where name='Placa do veículo'")
+  await sql("insert into custom_field_definitions(organization_id,name,type) values($1,'Marca','text')",[orgB])
+  const ref=name=>one("select jsonb_build_object('id',id,'updated_at',updated_at) as value from custom_field_definitions where name=$1",[name])
+  const plate=await ref('Placa do veículo')
+  const brand=await ref('Marca')
+  const custom=await ref('Tipo')
+  const updated=await one('select updated_at::text as value from customers where id=$1',[customerB])
+  await save(orgB,{id:customerB,values:{[plate.id]:'TESTE',[fieldB]:'B',[brand.id]:'Exemplo'},updated})
+  const visit=await one("insert into interactions(organization_id,customer_id,title,status,occurred_on) values($1,$2,'Visita','done',current_date) returning id as value",[orgB,customerB])
+  const remove=(fields,word='EXCLUIR')=>sql("select change_segment_and_remove_fields($1,'Teste','B','Assistência técnica',null,'Oficina mecânica','{}','[]',$2,$3)",[orgB,JSON.stringify(fields),word])
+  await act(member)
+  await assert.rejects(remove([plate]),denied)
+  await act(b)
+  await assert.rejects(remove([plate],'sim'),/Confirmação inválida/)
+  for(const invalid of [custom,brand,{...plate,updated_at:'2000-01-01'}]) {
+   await assert.rejects(remove([plate,invalid]),/Campos alterados/)
+  }
+  assert.equal((await owned(orgB)).customers[0].values[plate.id],'TESTE')
+  await remove([plate])
+  const exported=await owned(orgB)
+  assert.equal(exported.fields.some(f=>f.id===plate.id),false)
+  assert.deepEqual(exported.customers[0].values,{[brand.id]:'Exemplo',[fieldB]:'B'})
+  assert.equal(await one('select id as value from interactions where id=$1',[visit]),visit)
  })
  await t.test('Pix isola pagamento, protege auditoria e aplica estados em ordem', async()=>{
   await db.exec('set role service_role')

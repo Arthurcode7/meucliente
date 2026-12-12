@@ -1,4 +1,4 @@
-import { bindSegmentFields } from './segment-fields.js'
+import { bindSegmentFields,confirmSegmentChange } from './segment-fields.js'
 import { heading,input,area,select,button,formError,bindForm,toast,popup,closePopup,confirmAction,empty } from '../components/ui.js'
 import { escape as e,segments,types,plan,phone,csv,display,localDate } from '../utils/data.js'
 import { supabase,rpc,rows,scoped,table } from '../services/supabase.js'
@@ -85,11 +85,18 @@ export function bindSettings(ctx,{fields,tags,owner}) {
  const form=document.querySelector('#company-form')
  const changes=owner?bindSegmentFields(form,ctx.org,fields):null
  bindForm(form,async data=>{
+  const params={p_org:ctx.org.id,p_responsible:data.get('responsible').trim(),p_name:owner?data.get('name').trim():null,p_segment:data.get('segment'),p_phone:owner?phone(data.get('phone')):null}
+  async function save(method,selection) {
+   await rpc(method,{...params,...selection})
+   await ctx.refresh()
+   toast('Informações atualizadas.')
+   await ctx.reload()
+  }
+  if(owner&&params.p_segment!==ctx.org.segment) {
+   return confirmSegmentChange(ctx.org.segment,params.p_segment,fields,save)
+  }
   const selection=changes?.(data)
-  await rpc(selection?'update_segment_fields':'update_settings',{...selection,p_org:ctx.org.id,p_responsible:data.get('responsible').trim(),p_name:owner?data.get('name').trim():null,p_segment:data.get('segment'),p_phone:owner?phone(data.get('phone')):null})
-  await ctx.refresh()
-  toast('Informações atualizadas.')
-  ctx.reload()
+  await save(selection?'update_segment_fields':'update_settings',selection)
  })
  document.querySelector('#theme-choice select').onchange=event=>ctx.theme(event.target.value)
  if(owner) {

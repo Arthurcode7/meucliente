@@ -551,3 +551,8 @@ dialog p { overflow-wrap:anywhere }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none!important; transition:none!important;scroll-behavior:auto!important }
 }
+
+.segment-change input[type=radio] { width:18px; height:18px; min-height:0; accent-color:var(--primary); flex:none }
+.segment-change .check { padding:12px; border:1px solid var(--line); border-radius:12px; font-weight:400 }
+.segment-change .check:has(:checked) { border-color:var(--primary) }
+.segment-change .check:focus-within { outline:2px solid var(--primary); outline-offset:2px }

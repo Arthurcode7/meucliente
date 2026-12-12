@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { segmentChoices } from '../src/pages/segment-fields.js'
+import { segmentChoices } from '../src/utils/segment-choices.js'
 
 test('oficina para assistência mantém Marca e campos próprios, reativa sem duplicar',()=>{
  const fields=['Placa do veículo','Marca','Preferência própria','Modelo do aparelho'].map((name,id)=>({id,name,type:'text',active:id!==3}))
