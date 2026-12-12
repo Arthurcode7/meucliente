@@ -1,3 +1,4 @@
+import { bindSegmentFields } from './segment-fields.js'
 import { heading,input,area,select,button,formError,bindForm,toast,popup,closePopup,confirmAction,empty } from '../components/ui.js'
 import { escape as e,segments,types,plan,phone,csv,display,localDate } from '../utils/data.js'
 import { supabase,rpc,rows,scoped,table } from '../services/supabase.js'
@@ -13,7 +14,7 @@ export async function settings(ctx) {
  `<div class="settings-grid">
  <section class="panel settings-panel"><h2>Empresa e perfil</h2><form id="company-form" class="stack">
  ${input('Nome do responsável','responsible',ctx.profile?.name,{required:true})}
- ${owner?input('Empresa','name',org.name,{required:true})+select('Segmento','segment',segments.map(value=>[value,value]),org.segment)+input('Telefone comercial','phone',org.phone,{type:'tel',max:40}):`<p>${e(org.name)} · ${e(org.segment)}</p>`}
+ ${owner?input('Empresa','name',org.name,{required:true})+select('Segmento','segment',segments.map(value=>[value,value]),org.segment)+'<button type="button" class="button secondary" id="review-fields" aria-controls="segment-fields" aria-expanded="false">Revisar campos do segmento</button><div id="segment-fields" aria-live="polite" hidden></div>'+input('Telefone comercial','phone',org.phone,{type:'tel',max:40}):`<p>${e(org.name)} · ${e(org.segment)}</p>`}
  ${input('E-mail da conta','email',ctx.session.user.email,{type:'email',max:254}).replace('<input','<input readonly')}
  ${formError}${button('Salvar informações','button primary','','type="submit"')}</form></section>
  <section class="panel settings-panel"><h2>Aparência</h2><div id="theme-choice">${select('Tema da interface','theme',[['system','Seguir o dispositivo'],['light','Claro'],['dark','Escuro']],ctx.theme())}</div><hr><h2>Plano</h2><p><strong>${plan.name}</strong></p><p>Limite de ${subscription?.customer_limit??'—'} clientes ativos. Preço previsto de ${plan.price}/mês. A assinatura será disponibilizada futuramente.</p><hr><h2>Exportação</h2><p>Baixe seus clientes ativos e arquivados com os campos personalizados.</p>${owner?button('Exportar clientes em CSV','button secondary','download','type="button" id="export-data"'):'<p>A exportação está disponível para o responsável pela empresa.</p>'}</section>
@@ -81,8 +82,11 @@ async function exportCustomers(org) {
  setTimeout(()=>URL.revokeObjectURL(url),1500)
 }
 export function bindSettings(ctx,{fields,tags,owner}) {
- bindForm(document.querySelector('#company-form'),async data=>{
-  await rpc('update_settings',{p_org:ctx.org.id,p_responsible:data.get('responsible').trim(),p_name:owner?data.get('name').trim():null,p_segment:data.get('segment'),p_phone:owner?phone(data.get('phone')):null})
+ const form=document.querySelector('#company-form')
+ const changes=owner?bindSegmentFields(form,ctx.org,fields):null
+ bindForm(form,async data=>{
+  const selection=changes?.(data)
+  await rpc(selection?'update_segment_fields':'update_settings',{...selection,p_org:ctx.org.id,p_responsible:data.get('responsible').trim(),p_name:owner?data.get('name').trim():null,p_segment:data.get('segment'),p_phone:owner?phone(data.get('phone')):null})
   await ctx.refresh()
   toast('Informações atualizadas.')
   ctx.reload()

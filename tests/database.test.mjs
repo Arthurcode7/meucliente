@@ -18,6 +18,7 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
  await db.exec(await readFile(migration,'utf8'))
  await db.exec('create role service_role bypassrls')
  await db.exec(await readFile(pixMigration,'utf8'))
+ await db.exec(await readFile(new URL('../supabase/migrations/20261212150000_segment_fields.sql',import.meta.url),'utf8'))
  const sql=async(text,params=[]) => (await db.query(text,params)).rows
  const one=async(text,params=[]) => (await sql(text,params))[0]?.value
  async function act(user) {
@@ -138,6 +139,22 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   assert.deepEqual(await sql('select id from organizations'),[])
   await act(b)
   assert.equal((await owned(orgB)).customers[0].id,customerB)
+ })
+ await t.test('troca de segmento preserva valores, impede conflito e exige o proprietário',async()=>{
+  const change=(old,next,off,on,add)=>sql("select update_segment_fields($1,'Responsável','Empresa B',$2,null,$3,$4,$5,$6)",[orgB,next,old,off,on,JSON.stringify(add)])
+  const plate={name:'Placa do veículo',type:'text'}
+  await act(member)
+  await assert.rejects(change('Outros','Loja',[],[],[]),denied)
+  await act(b)
+  await change('Outros','Oficina mecânica',[fieldB],[],[plate])
+  await assert.rejects(change('Outros','Loja',[],[],[]),/Campos alterados/)
+  const plateId=await one("select id as value from custom_field_definitions where name='Placa do veículo'")
+  await assert.rejects(change('Oficina mecânica','Loja',[plateId],[],[plate]),/Campos alterados/)
+  assert.equal(await one('select active as value from custom_field_definitions where id=$1',[plateId]),true)
+  assert.equal(await one('select active as value from custom_field_definitions where id=$1',[fieldB]),false)
+  await change('Oficina mecânica','Outros',[plateId],[fieldB],[])
+  assert.equal((await owned(orgB)).customers[0].values[fieldB],'B')
+  assert.equal(await one('select active as value from custom_field_definitions where id=$1',[fieldB]),true)
  })
  await t.test('Pix isola pagamento, protege auditoria e aplica estados em ordem', async()=>{
   await db.exec('set role service_role')

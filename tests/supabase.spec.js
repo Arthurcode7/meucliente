@@ -87,6 +87,18 @@ test('Auth real, cadastro, confirmação, onboarding, CRM, recuperação e logou
  await expect(table.getByRole('row')).toHaveCount(2)
  await expect(page).toHaveTitle('Clientes — MeuCliente')
  await page.getByRole('link',{name:'Configurações',exact:true}).click()
+ for(const [segment,added,removed] of [['Oficina mecânica','Placa do veículo','Corte preferido'],['Barbearia','Corte preferido','Placa do veículo']]) {
+  await page.getByRole('combobox',{name:'Segmento',exact:true}).selectOption(segment)
+  await expect(page.locator('#segment-fields')).toContainText(added)
+  await cta(page,'Salvar informações')
+  await expect(page.getByText('Informações atualizadas.')).toBeVisible()
+  await expect(page.locator('#segment-fields')).toBeHidden()
+  await page.goto('/app/clientes/novo')
+  await expect(page.getByLabel(added)).toBeVisible()
+  await expect(page.getByLabel(removed)).toHaveCount(0)
+  await page.goto('/app/configuracoes')
+  await expect(page.getByRole('combobox',{name:'Segmento',exact:true})).toHaveValue(segment)
+ }
  const download=page.waitForEvent('download')
  await cta(page,'Exportar clientes em CSV')
  expect((await download).suggestedFilename()).toMatch(/^meucliente-.*\.csv$/)
