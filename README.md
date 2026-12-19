@@ -1,6 +1,14 @@
 # MeuCliente
 
-CRM em português brasileiro para pequenos negócios. O MeuCliente reúne cadastro de clientes, campos personalizados, tags, atendimentos e exportação em CSV. O plano Básico tem preço previsto de R$ 5,90/mês e limite inicial de 300 clientes ativos por empresa. A cobrança ainda não está disponível.
+CRM em português brasileiro para pequenos negócios. O MeuCliente reúne cadastro de clientes, campos personalizados, tags, atendimentos e exportação em CSV. O plano Básico tem preço previsto de R$ 9,90/mês e limite inicial de 300 clientes ativos por empresa. A cobrança ainda não está disponível.
+
+## Instalação como aplicativo
+
+Em **Configurações → Instalar MeuCliente**, siga a orientação do navegador. No iPhone, use o Safari e **Compartilhar → Adicionar à Tela de Início**. A instalação abre `/app` e exige HTTPS ou localhost. Em algumas plataformas, o aplicativo usa uma sessão independente e pode pedir login novamente. O atalho é ocultado no modo independente e quando o navegador informa que já está instalado.
+
+O build gera `sw.js` com a lista de arquivos públicos e uma versão por conteúdo. Ele salva apenas recursos utilizados da lista, sem páginas, APIs, links de aprovação ou arquivos privados. O navegador verifica atualizações ao carregar a página, descarta o cache antigo e usa a versão nova na próxima navegação completa. Uma aba aberta não é recarregada à força durante uma edição. Sem rede, o sistema avisa que é preciso reconectar. Execute `node tests/pwa.mjs` depois de `npm run build` com Chromium instalado para validar o manifesto, a troca de cache e a mensagem offline.
+
+O preço de novas cobranças Pix vem de `planPriceCents` em `src/utils/data.js`. A reconciliação usa o valor gravado na transação original. Alterar a configuração não ativa pagamentos nem migra contratos.
 
 O [guia de orçamentos](docs/orcamentos.md) explica como ativar a função de servidor, aplicar a migração, criar propostas em uma página, compartilhar e assinar. A chave privada do Supabase deve ficar exclusivamente no servidor.
 

@@ -41,3 +41,23 @@ test('Cópia de orçamento antigo mantém conteúdo sem importar marca ou assina
  assert.equal(copy.logo,undefined)
  assert.equal(old.company.footer,'Antigo')
 })
+
+import {estimate,blankCosts,reprice} from '../src/quotes/pricing.js'
+test('Margem, acréscimo, vazios, prejuízo e limites',()=>{
+ const c={...blankCosts(),materials:'300',labor:'150',other:'50',rate:'20'}
+ assert.deepEqual(estimate(c,62500),{cost:50000,suggested:62500,profit:12500,actual:'20,00%'})
+ assert.equal(estimate({...c,mode:'markup'}).suggested,60000)
+ assert.equal(estimate(c,40000).actual,'-25,00%')
+ assert.equal(estimate(c,0).actual,null)
+ assert.deepEqual(estimate(blankCosts()),{})
+ assert.throws(()=>estimate({...c,rate:'100'}))
+ assert.throws(()=>estimate({...c,labor:'-1'}))
+})
+test('Rateio preserva desconto e recusa diferença de centavos',()=>{
+ const d={...draft(),items:[{...item(),price:'10'},{...item(),price:'30'}],discount:'10',kind:'%'}
+ for(const target of [62500,60000,12345]){
+  const items=reprice(d,target)
+  assert.equal(calculate({...d,items}).total,target)
+ }
+ assert.throws(()=>reprice({...draft(),items:[{...item(),qty:'2'}]},101))
+})

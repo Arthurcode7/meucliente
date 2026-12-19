@@ -29,11 +29,15 @@ const doc=z.object({...common,...labels(info),issued:date,valid:optionalDate,sta
  count:num,discount:num,fee:num,kind,deposit:num,due:str.optional()})
 const id=z.uuid(),fingerprint=z.string().regex(/^[a-f0-9]{64}$/)
 const change=z.object({id,revision:z.int().nonnegative()})
+const amount=z.string().regex(/^(?:[0-9]{1,10}(?:[.,][0-9]{0,2})?)?$/)
+const costs=z.object({
+ materials:amount,labor:amount,other:amount,rate:amount,mode:z.enum(['margin','markup'])
+}).strict().refine(c=>c.mode!=='margin'||Number(c.rate.replace(',','.'))<100)
 const schemas={
  recovery:z.object({}),notify:z.object({id,token:fingerprint}),
  list:z.object({offset:z.int().min(0).max(1000000).default(0),archive:z.enum(['no','yes','all']).default('no'),term:str.optional(),sort:z.enum(['new','old','low','high']).optional(),customer:id.optional(),from:date.optional(),to:date.optional(),min:z.int().optional(),max:z.int().optional(),status:z.enum(['draft','pending','approved','refused','expired','cancelled']).optional()}),
  get:z.object({id}),
- save:change.extend({doc,customer:id.nullable(),source:id.optional()}),
+ save:change.extend({doc,costs:costs.optional(),customer:id.nullable(),source:id.optional()}),
  issue:change,cancel:change,revoke:change,share:change,archive:change,
  read:z.object({}),approve:z.object({fingerprint,consent:z.literal(true),name:str.trim().min(3),strokes:ink}),
  refuse:z.object({fingerprint,reason:str.optional()})

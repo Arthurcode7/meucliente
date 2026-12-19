@@ -36,7 +36,28 @@ export function listen(root,handler){
   try{await handler(b.dataset.do,b)}catch(err){toast(err.message)}finally{b.disabled=false}
  }
 }
-export const pdfActions=btn('pdf','Baixar PDF',false,'download')+btn('preview','Visualizar / imprimir')
+export const pdfActions=btn('pdf','Baixar PDF',false,'download')+btn('print','Imprimir orçamento')
+export const documents=`<details class="q-output"><summary>PDF, impressão e compartilhamento</summary><div class="actions">
+ ${btn('preview','Gerar PDF',false,'file-text')}${btn('print','Imprimir orçamento')}${btn('file','Compartilhar orçamento',false,'share-2')}</div></details>`
+async function printQuote(q){
+ const paper=document.createElement('div')
+ paper.id='q-print'
+ paper.innerHTML='<h1>MeuCliente · Orçamento</h1>'+documentView(q)+'<footer>Documento gerado pelo Meu Cliente — Gestão de clientes e orçamentos.</footer>'
+ document.querySelector('#q-print')?.remove()
+ document.body.append(paper)
+ document.body.classList.add('printing-quote')
+ const cleanup=()=>{
+  window.removeEventListener('afterprint',cleanup)
+  paper.remove()
+  if(!document.querySelector('#q-print'))document.body.classList.remove('printing-quote')
+ }
+ try{
+  await Promise.all(Array.from(paper.querySelectorAll('img'),img=>img.decode()))
+  window.addEventListener('afterprint',cleanup,{once:true})
+  window.print()
+  setTimeout(cleanup,60000)
+ }catch{cleanup();throw Error('Não foi possível imprimir. Baixe o PDF e tente novamente.')}
+}
 let last
 async function fileFor(q){
  const key=q.id+'|'+q.number+'|'+q.revision+'|'+q.state+'|'+q.fingerprint
@@ -57,6 +78,7 @@ function openFile(file,download){
  setTimeout(()=>URL.revokeObjectURL(url),300000)
 }
 export async function pdfAction(a,q){
+ if(a==='print')return printQuote(q)
  const file=await fileFor(q)
  if(a==='pdf')return openFile(file,true)
  const dialog=popup('Seu PDF está pronto',`<div class="stack"><p>${e(file.name)}</p><div class="actions">${btn('open','Visualizar PDF',true)}${btn('pdf','Baixar PDF')}</div></div>`)
@@ -64,7 +86,8 @@ export async function pdfAction(a,q){
 }
 export async function shareFile(q){
  const file=await fileFor(q),data={files:[file],title:'Orçamento '+q.number}
- const native=navigator.canShare?.(data)
+ let native=false
+ try{native=Boolean(navigator.share&&navigator.canShare?.(data))}catch{ /* Baixar continua disponível. */ }
  const dialog=popup('Compartilhar orçamento',`<div class="stack"><p>${native?'Escolha o aplicativo no menu do dispositivo.':'Baixe o PDF e anexe ao WhatsApp ou e-mail.'}</p>
  ${native?btn('share','Compartilhar PDF',true,'share-2'):''}${btn('pdf','Baixar PDF')}</div>`)
  listen(dialog.querySelector('.stack'),async key=>{
@@ -104,7 +127,7 @@ export async function proposal(root){
   let lines=[],busy=false
   if(q.state==='pending')pad(main,v=>{lines=v;if(v.length)document.querySelector('#toast').classList.remove('shown')})
   listen(main,async a=>{
-   if(['pdf','preview'].includes(a))return pdfAction(a,q)
+   if(['pdf','preview','print'].includes(a))return pdfAction(a,q)
    if(busy)return
    const name=main.querySelector('[name=signer]').value.trim(),consent=main.querySelector('[name=consent]').checked
    if(a==='approve'&&(!consent||name.length<3||!validInk(lines)))throw Error('Informe seu nome, aceite os termos e assine na área indicada.')

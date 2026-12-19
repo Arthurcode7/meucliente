@@ -24,6 +24,7 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
  await db.exec(await readFile(new URL('../supabase/migrations/20261212200000_confirm_segment_removal.sql',import.meta.url),'utf8'))
  await db.exec(await readFile(new URL('../supabase/migrations/20261214000100_quotes.sql',import.meta.url),'utf8'))
  await db.exec(await readFile(new URL('../supabase/migrations/20261219000200_simple_quotes.sql',import.meta.url),'utf8'))
+ await db.exec(await readFile(new URL('../supabase/migrations/20261220000100_quote_costs.sql',import.meta.url),'utf8'))
  const sql=async(text,params=[]) => (await db.query(text,params)).rows
  const one=async(text,params=[]) => (await sql(text,params))[0]?.value
  async function act(user) {
@@ -121,6 +122,7 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   for(const who of [null,a,b]){
    await act(who)
    await assert.rejects(sql('select * from quotes'),denied)
+   await assert.rejects(sql('select * from quote_costs'),denied)
    await assert.rejects(sql("select quote_command('list',$1,$2,'{}')",[orgA,a]),denied)
   }
   await db.exec('reset role;set role service_role')
@@ -138,12 +140,16 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   const doc=fresh({org:{name:'Empresa'},session:{user:{}}})
   Object.assign(doc,{title:'Exemplo',client:{name:'Contato'},money:{total:1}})
   Object.assign(doc.items[0],{name:'Revisão',price:'50'})
-  const id=crypto.randomUUID(),base={id,doc,customer:customerA,revision:0}
+  const id=crypto.randomUUID(),base={id,doc,customer:customerA,revision:0,costs:{materials:'12,34',labor:'',other:'',mode:'margin',rate:'20'}}
+  await call('save',{...base,costs:{...base.costs,rate:'100'}},a,422)
+  await call('save',{...base,costs:{...base.costs,labor:'-1'}},a,422)
   await call('save',base,null,401)
   await call('save',base,b,403)
   await call('save',{...base,customer:customerB},a,422)
   const draft=await call('save',base)
   assert.equal(draft.revision,1)
+  assert.deepEqual((await call('get',{id})).costs,base.costs)
+  await call('save',{...base,costs:{...base.costs,rate:'21'}},a,409)
   assert.deepEqual(await call('save',base),draft)
   await call('save',{...base,doc:{...doc,notes:'Outra edição'}},a,409)
   await call('get',{id,org:orgB},b,410)
@@ -165,6 +171,7 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   await call('approve',{...signature,consent:false},null,422)
   await call('approve',{...signature,fingerprint:'a'.repeat(64)},null,409)
   const approved=await call('approve',signature,null)
+  for(const payload of [pub,approved,first,await call('list')])assert.doesNotMatch(JSON.stringify(payload),/costs|12,34|materials/)
   assert.equal(approved.decision.hash,q.fingerprint)
   await call('approve',signature,null,409)
   await call('save',{...base,revision:7},a,422)

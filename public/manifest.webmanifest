@@ -1,0 +1,17 @@
+{
+ "name":"MeuCliente",
+ "short_name":"MeuCliente",
+ "lang":"pt-BR",
+ "id":"/",
+ "start_url":"/app",
+ "scope":"/",
+ "related_applications":[{"platform":"webapp","url":"/manifest.webmanifest"}],
+ "display":"standalone",
+ "theme_color":"#503ce5",
+ "background_color":"#f7f8fc",
+ "icons":[
+  {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"/icon-512.png","sizes":"512x512","type":"image/png"},
+  {"src":"/maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+ ]
+}

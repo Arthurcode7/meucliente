@@ -49,11 +49,12 @@ export function sync(ctx,q,node,secret){
   message('Salvando…')
   job=(async()=>{
    try{
-    const {id,revision,doc,customer}=q
+    const {id,revision,doc,customer,costs}=q
     // Referências valem apenas no mesmo rascunho, posição e revisão.
     const originals=doc.photos.slice()
     const photos=originals.map(({data,caption,show,digest,slot},i)=>digest&&slot===i&&revision?{caption,show,digest}:{caption,show,data})
-    const result=await request('save',{id,revision,doc:{...doc,photos},customer},ctx)
+    const result=await request('save',{id,revision,doc:{...doc,photos},customer,costs:costs||undefined},ctx)
+    if(costs&&!result.costsSaved)throw Error('Atualize o servidor para salvar os custos.')
     originals.forEach((photo,slot)=>Object.assign(photo,{slot,digest:result.digests?.[slot]}))
     delete result.digests
     Object.assign(q,result)

@@ -2,7 +2,7 @@ import {link,heading,input,select,empty,icon,toast,popup,closePopup} from '../co
 import {escape as e,formatDate,phone} from '../utils/data.js'
 import {supabase,rows,scoped,rpc} from '../services/supabase.js'
 import {states,brl,startCopy,fresh} from './model.js'
-import {btn,request,documentView,listen,pdfAction,shareFile,when} from './view.js'
+import {btn,request,documentView,listen,pdfAction,documents,shareFile,when} from './view.js'
 import {pending,restore,recoveryKey} from './sync.js'
 
 const path='/app/orcamentos'
@@ -83,21 +83,27 @@ export function share(ctx,q,presencial=false){
 function detail(ctx,q){
  const active=!q.archived
  const controls=`${active&&q.state==='pending'?btn('local','Assinar presencialmente',true,'pen-line'):''}
- ${btn('preview','Gerar PDF',false,'file-text')}${btn('file','Compartilhar',false,'share-2')}
+ ${documents}
  ${active&&['pending','approved'].includes(q.state)?btn('share','Link do cliente'):''}
  <details><summary>Mais ações</summary><div class="actions">
  ${q.state==='draft'&&active?link(url(q.id),'Editar rascunho','button secondary'):''}
  ${q.expires?btn('revoke','Revogar link'):''}${btn('copy','Duplicar')}
  ${q.state!=='draft'?btn('version',q.state==='approved'?'Nova versão':'Editar em nova versão'):''}
  ${['draft','pending','expired'].includes(q.state)?btn('cancel','Cancelar orçamento'):''}${btn('archive',active?'Arquivar':'Restaurar')}</div></details>`
- return wrap(back()+`<div class="actions">${controls}</div>${documentView(q)}<details class="panel"><summary>Histórico de versões</summary>${q.events.map(x=>`<p>v${x.version} · ${actions[x.action]} · ${when(x.time)}</p>`).join('')}</details>`,()=>{
+ return wrap(back()+`<div class="actions">${controls}</div>${documentView(q)}${q.costs&&[q.costs.materials,q.costs.labor,q.costs.other].some(Boolean)?'<details class="panel q-costs"><summary>Custos e lucro</summary><div id="q-estimate"></div></details>':''}<details class="panel"><summary>Histórico de versões</summary>${q.events.map(x=>`<p>v${x.version} · ${actions[x.action]} · ${when(x.time)}</p>`).join('')}</details>`,()=>{
+  const panel=root().querySelector('.q-costs')
+  if(panel)panel.ontoggle=async()=>{
+   if(!panel.open)return
+   const {showEstimate}=await import('./costs.js')
+   showEstimate(s=>panel.querySelector(s),q.costs,q.total)
+  }
   listen(root(),async a=>{
    if(a==='file')return shareFile(q)
-   if(['pdf','preview'].includes(a))return pdfAction(a,q)
+   if(['pdf','preview','print'].includes(a))return pdfAction(a,q)
    if(['copy','version'].includes(a)){
     if(a==='version'&&!confirm('Criar uma versão sem assinaturas? A versão pendente será cancelada.'))return
     const id=crypto.randomUUID(),doc=startCopy(q.doc)
-    await api(ctx,'save',{id,doc,revision:0,customer:q.customer,source:a==='version'?q.id:undefined})
+    await api(ctx,'save',{id,doc,costs:q.costs||undefined,revision:0,customer:q.customer,source:a==='version'?q.id:undefined})
     return ctx.go(url(id))
    }
    if((!['local','share'].includes(a)||q.expires)&&!confirm('Confirmar a ação? Qualquer link anterior deixará de funcionar.'))return
@@ -122,7 +128,7 @@ export async function quotes(ctx){
   if(q&&q.revision!==cached.revision){
    if(confirm('A versão no servidor mudou. Recuperar a edição local como novo rascunho sem assinaturas?')){
     delete cached.doc.companySign
-    q={id:crypto.randomUUID(),doc:cached.doc,customer:cached.customer,version:1,revision:0,local:true,state:'draft',recoveredFrom:cached.id}
+    q={id:crypto.randomUUID(),doc:cached.doc,costs:cached.costs,customer:cached.customer,version:1,revision:0,local:true,state:'draft',recoveredFrom:cached.id}
    }else if(q.state!=='draft'||q.archived)return detail(ctx,q)
   }else q=cached
  }

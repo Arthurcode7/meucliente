@@ -80,7 +80,8 @@ export function calculate(d){
  const installments=Array.from({length:n},(_,i)=>bounded(balance/BigInt(n)+(BigInt(i)<balance%BigInt(n)?1n:0n)))
  return {lines,groups,gross:bounded(gross),discount:bounded(discount),fee:bounded(fee),deposit:bounded(deposit),total:bounded(total),balance:bounded(balance),installments}
 }
-export const brl=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(n)/100)
+const currency=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
+export const brl=n=>currency.format(Number(n)/100)
 export function totals(m,simple=false){
  if(simple)return [['Subtotal',brl(m.gross)],...(m.discount?[['Desconto',brl(-m.discount)]]:[]),['Total',brl(m.total)]]
  const pieces=m.installments

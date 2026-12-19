@@ -562,3 +562,7 @@ dialog p { overflow-wrap:anywhere }
 .segment-change .check { padding:12px; border:1px solid var(--line); border-radius:12px; font-weight:400 }
 .segment-change .check:has(:checked) { border-color:var(--primary) }
 .segment-change .check:focus-within { outline:2px solid var(--primary); outline-offset:2px }
+
+@font-face { font-family:'Inter Variable'; font-weight:100 900; font-display:swap; src:url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2') }
+@font-face { font-family:'Manrope Variable'; font-weight:200 800; font-display:swap; src:url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2') }
+#network:not([hidden]) { position:fixed; z-index:50; inset:auto 10px 8px; margin:auto; max-width:34rem; padding:10px 14px; background:var(--ink); color:var(--bg); font-size:.88rem; border-radius:12px; pointer-events:none }

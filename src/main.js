@@ -1,5 +1,4 @@
-import '@fontsource-variable/manrope'
-import '@fontsource-variable/inter'
+import './pwa.js'
 import './styles/main.css'
 import './styles/landing-motion.css'
 import { logo,icon,link,themeButton,skeleton,empty,toast } from './components/ui.js'

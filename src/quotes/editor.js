@@ -1,8 +1,10 @@
 import {input,select,area,popup,closePopup,toast,icon} from '../components/ui.js'
 import {escape as e,formatDate} from '../utils/data.js'
-import {models,fields,calculate,brl,item,photoLimit,payment} from './model.js'
-import {btn,request,listen,pdfAction,jpg,shareFile} from './view.js'
+import {models,fields,calculate,decimal,brl,item,photoLimit,payment} from './model.js'
+import {btn,request,listen,pdfAction,documents,jpg,shareFile} from './view.js'
 import {findCustomers,assign,share} from './page.js'
+import {blankCosts,estimate,reprice} from './pricing.js'
+import {costsPanel,showEstimate} from './costs.js'
 import {sync} from './sync.js'
 
 function update(obj,target){
@@ -51,7 +53,7 @@ function optional(d){
  return d.details.length?`<details ${d.details.some(x=>x.value)?'open':''}><summary>${e(d.details.map(x=>x.label).join(' e '))} (opcional)</summary><div class="form-grid">${d.details.map((x,i)=>input(e(x.label),'details.'+i+'.value',x.value,{max:500})).join('')}</div></details>`:''
 }
 export function editor(ctx,q,secret){
- const root=document.querySelector('#q-work'),d=q.doc
+ const root=document.querySelector('#q-work'),d=q.doc,initialValidity=d.valid||d.issued
  let busy=false
  root.innerHTML=`<div class="q-strip"><div><h1>${q.number||'Novo orçamento'}</h1><small role="status">${q.number?'Rascunho · v'+q.version:'Rascunho'}</small></div>
  <div><small>Total</small><strong id="q-total"></strong></div>${btn('issue','Salvar orçamento',true,'check')}</div>
@@ -64,8 +66,9 @@ export function editor(ctx,q,secret){
    el('#q-total').textContent=brl(d.money.total)
    root.querySelectorAll('[data-line]').forEach(t=>t.textContent=brl(d.money.lines[t.dataset.line].total))
    el('#q-error').textContent=''
+   showEstimate(el,q.costs,d.items.some(x=>x.price)?d.money.total:null)
   }catch(err){
-   el('#q-total').textContent='—';el('#q-error').textContent=err.message
+   showEstimate(el,q.costs,null);el('#q-total').textContent='—';el('#q-error').textContent=err.message
    root.querySelectorAll('[data-line]').forEach(t=>t.textContent='—')
   }
  }
@@ -80,17 +83,17 @@ export function editor(ctx,q,secret){
   section(2,'Serviços e valores',`<div id="q-items">${d.items.map(service).join('')}</div>
   <div>${btn('add','Adicionar serviço',false,'plus')}</div>
   <details ${d.discount?'open':''}><summary>Aplicar desconto</summary><div class="form-grid">
-  ${money('Desconto','discount',d.discount)}${select('Tipo','kind',[['R$','Reais (R$)'],['%','Porcentagem (%)']],d.kind)}</div></details><p role="alert" id="q-error"></p>`)+
+  ${money('Desconto','discount',d.discount)}${select('Tipo','kind',[['R$','Reais (R$)'],['%','Porcentagem (%)']],d.kind)}</div></details>${costsPanel(q.costs||undefined,d.simple)}<p role="alert" id="q-error"></p>`)+
   section(3,'Fotografias',`<div id="q-gallery">${photos(d)}</div>`)+
-  section(4,'Condições do orçamento',`<div class="form-grid">
+  section(4,'Condições do orçamento',`<details id="q-conditions"><summary>Validade, pagamento e observações</summary><div class="form-grid">
   ${input('Válido até','valid',d.valid,{type:'date'})}
   ${input('Condições de pagamento','conditions',d.conditions,{placeholder:'Ex. 50% de entrada e o restante na entrega',max:500})}</div>
   ${area('Observações adicionais (opcional)','notes',d.notes)}
   ${!d.simple?`<details><summary>Condições anteriores</summary><p>${e(payment(d))}</p><p>Entrada ${brl(d.money.deposit)} · Taxas ${brl(d.money.fee)} · ${e(d.count)} parcela(s)</p></details>`:''}
-  <details><summary>Termos comerciais</summary><p class="prewrap">${e(d.terms)}</p></details>`)+
+  <details><summary>Termos comerciais</summary><p class="prewrap">${e(d.terms)}</p></details></details>`)+
   section(5,'Assinatura e finalização',`<p>Salve sem assinatura ou apresente ao cliente para leitura e assinatura.</p>
   <details ${!d.company.name?'open':''}><summary>Emitente · ${e(d.company.name||'Completar nome')}</summary>${input('Profissional ou estabelecimento','company.name',d.company.name,{max:500})}<small>Emissão em ${formatDate(d.issued)}</small></details>
-  <div class="actions">${btn('issue','Salvar orçamento',true,'check')}${btn('preview','Gerar PDF',false,'file-text')}${btn('file','Compartilhar',false,'share-2')}</div>
+  <div class="actions">${btn('issue','Salvar orçamento',true,'check')}${documents}</div>
   <div class="actions">${btn('local','Assinar presencialmente',false,'pen-line')}${btn('draft','Gerenciar rascunho')}</div>`)
   amount()
  }
@@ -129,6 +132,20 @@ export function editor(ctx,q,secret){
  box.oninput=ev=>{
   const t=ev.target
   if(t.type==='file'||t.name==='model'||!t.name)return
+  if(t.name==='target')return
+  if(t.name.startsWith('costs.')){
+   const candidate={...(q.costs||blankCosts())}
+   const key=t.name.slice(6)
+   candidate[key]=t.value
+   try{estimate(candidate)}catch(error){
+    t.value=(q.costs||blankCosts())[key]
+    toast(error.message)
+    return
+   }
+   q.costs=candidate
+   showEstimate(el,q.costs,d.items.some(x=>x.price)&&!el('#q-error').textContent?d.money.total:null)
+   syncer.mark();return
+  }
   update(d,t);mark()
  }
  box.onchange=async ev=>{
@@ -148,6 +165,14 @@ export function editor(ctx,q,secret){
  listen(root,async key=>{
   if(busy)throw Error('Aguarde a operação atual.')
   const [a,i]=key.split(':')
+  if(a==='suggest'||a==='target'){
+   const target=a==='suggest'?estimate(q.costs).suggested:Number(decimal(el('[name=target]').value))
+   if(!target)throw Error('Informe um valor positivo.')
+   d.items=reprice(d,target)
+   el('#q-items').innerHTML=d.items.map(service).join('')
+   if(el('[name=target]'))el('[name=target]').value=''
+   mark();toast('Valores unitários atualizados.');return
+  }
   if(a==='lookup')return lookup()
   if(a==='new')return register()
   if(a==='unlink'){q.customer=null;d.client={};render();mark();return}
@@ -165,7 +190,8 @@ export function editor(ctx,q,secret){
   if(a!=='draft'){
    if(!d.client.name?.trim()){el('[name="client.name"]').focus();throw Error('Informe o nome do cliente.')}
    if(!d.company.name?.trim())throw Error('Complete o nome do emitente.')
-   if(!d.valid||d.valid<d.issued)throw Error('Confira a validade do orçamento.')
+   if(!d.valid){d.valid=initialValidity;el('[name=valid]').value=d.valid;mark()}
+   if(d.valid<d.issued){el('#q-conditions').open=true;el('[name=valid]').focus();throw Error('Confira a validade do orçamento.')}
    if(!d.items.length||d.items.some(x=>!x.name.trim()||!x.price.trim()))throw Error('Preencha a descrição e o valor de cada serviço.')
    d.money=calculate(d)
   }
@@ -173,7 +199,7 @@ export function editor(ctx,q,secret){
   try{
    if(!q.revision)syncer.mark()
    await syncer.flush()
-   if(a==='preview')return await pdfAction(a,q)
+   if(['preview','print','pdf'].includes(a))return await pdfAction(a,q)
    if(a==='file')return await shareFile(q)
    const path='/app/orcamentos?id='+q.id
    if(a==='draft')return ctx.go(path+'&view=1')

@@ -82,3 +82,26 @@
  #q-sheet :is(input,select,textarea) { font-size:1rem }
  .q-title .button { padding:8px; font-size:.8rem }
 }
+
+.q-output { flex:1 1 100% }
+.q-costs { padding:0 14px; border:1px solid var(--line); border-radius:12px }
+.q-costs[open] { padding-bottom:14px }
+#quotes summary { min-height:44px }
+#quotes summary:focus-visible { outline:2px solid var(--primary-text); outline-offset:3px }
+@media(prefers-reduced-motion:no-preference) {
+ #quotes details[open]>:not(summary) { animation:q-arrive .18s ease-out }
+}
+#q-print { display:none }
+@media print {
+ @page { size:A4; margin:15mm }
+ .q-costs,#q-sheet,.q-strip { display:none!important }
+ body.printing-quote>:not(#q-print) { display:none!important }
+ body.printing-quote,#q-print { display:block!important; color-scheme:light; color:#19182d; background:white; overflow:visible; height:auto; min-height:0 }
+ #q-print { --line:#dad9eb; --primary-text:#503ce5; --muted:#434258; overflow-wrap:anywhere; font:10pt/1.45 var(--body-font) }
+ #q-print .q-paper { display:block; background:white; color:inherit; padding:0; border:none; box-shadow:none }
+ #q-print :is(h1,h2,h3) { color:#4030b2; break-after:avoid; margin:8pt 0 3pt; font-size:12pt }
+ #q-print h1 { font-size:17pt; border-bottom:2pt solid }
+ #q-print :is(.q-line,figure,.q-totals,section:has(img)) { break-inside:avoid }
+ #q-print :is(p,small,.q-line,.pill,footer) { font-size:10pt; color:inherit; background:white }
+ #q-print footer { margin-top:12pt; padding-top:6pt; border-top:1pt solid var(--line) }
+}
