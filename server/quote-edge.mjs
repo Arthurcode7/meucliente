@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 const read = path => readFileSync(new URL('../'+path,import.meta.url),'utf8')
 const version = name => JSON.parse(read('package-lock.json')).packages['node_modules/'+name].version
-const handler = read('api/quotes.js').split('export default function quotes')[0]
+const handler = read('api/quotes.js').split('export default async function quotes')[0]
  .replace("from '@supabase/supabase-js'","from 'npm:@supabase/supabase-js@"+version('@supabase/supabase-js')+"'")
  .replace("from 'zod'","from 'npm:zod@"+version('zod')+"'")
  .replace("import('resend')","import('npm:resend@"+version('resend')+"')")

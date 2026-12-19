@@ -1,3 +1,8 @@
+import qIcon4 from 'lucide-static/icons/chevron-right.svg?raw'
+import qIcon3 from 'lucide-static/icons/pen-line.svg?raw'
+import qIcon2 from 'lucide-static/icons/share-2.svg?raw'
+import qIcon1 from 'lucide-static/icons/image.svg?raw'
+import qIcon0 from 'lucide-static/icons/camera.svg?raw'
 import quoteIcon from 'lucide-static/icons/file-text.svg?raw'
 import icon0 from 'lucide-static/icons/contact-round.svg?raw'
 import icon1 from 'lucide-static/icons/sun.svg?raw'
@@ -38,6 +43,11 @@ import arrowRight from 'lucide-static/icons/arrow-right.svg?raw'
 import mail from 'lucide-static/icons/mail.svg?raw'
 
 export const shapes = {
+  'chevron-right': qIcon4,
+  'pen-line': qIcon3,
+  'share-2': qIcon2,
+  'image': qIcon1,
+  'camera': qIcon0,
   'contact-round': icon0,
   'sun': icon1,
   'layout-dashboard': icon2,

@@ -23,6 +23,7 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
  await db.exec(await readFile(new URL('../supabase/migrations/20261212150000_segment_fields.sql',import.meta.url),'utf8'))
  await db.exec(await readFile(new URL('../supabase/migrations/20261212200000_confirm_segment_removal.sql',import.meta.url),'utf8'))
  await db.exec(await readFile(new URL('../supabase/migrations/20261214000100_quotes.sql',import.meta.url),'utf8'))
+ await db.exec(await readFile(new URL('../supabase/migrations/20261219000200_simple_quotes.sql',import.meta.url),'utf8'))
  const sql=async(text,params=[]) => (await db.query(text,params)).rows
  const one=async(text,params=[]) => (await sql(text,params))[0]?.value
  async function act(user) {
@@ -143,7 +144,8 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   await call('save',{...base,customer:customerB},a,422)
   const draft=await call('save',base)
   assert.equal(draft.revision,1)
-  await call('save',base,a,409)
+  assert.deepEqual(await call('save',base),draft)
+  await call('save',{...base,doc:{...doc,notes:'Outra edição'}},a,409)
   await call('get',{id,org:orgB},b,410)
   const q=await call('issue',{id,revision:1})
   assert.equal(q.total,5000)
@@ -175,6 +177,15 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   assert.equal((await call('list',{customer:customerA})).count,2)
   await db.exec('reset role')
   await assert.rejects(sql('update quotes set total=100 where id=$1',[id]),/locked/)
+  const loose=crypto.randomUUID()
+  const before=await one('select count(*)::int as value from interactions')
+  await call('save',{...base,id:loose,customer:null})
+  await call('save',{...base,id:loose,customer:null,revision:1})
+  const unlinked=await call('issue',{id:loose,revision:2})
+  assert.equal(unlinked.state,'pending')
+  assert.equal(unlinked.customer,null)
+  assert.equal((await call('list',{})).count,3)
+  assert.equal(await one('select count(*)::int as value from interactions'),before)
   await sql('update quote_limits set hits=35,started=now()')
   await call('read',read(share.token),null,429)
  })

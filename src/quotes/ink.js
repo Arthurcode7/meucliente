@@ -29,7 +29,11 @@ export function inkImage(lines){
 export function pad(root,onChange){
  const c=root.querySelector('canvas'),lines=[]
  let current=null,id,n=0
- function refresh(){draw(c,lines);onChange(lines)}
+ let frame
+ function refresh(){
+  if(!frame)frame=requestAnimationFrame(()=>{frame=0;draw(c,lines)})
+  onChange(lines)
+ }
  function resize(){
   c.width=Math.round(c.clientWidth*Math.min(3,devicePixelRatio))
   c.height=Math.round(c.width*.4);draw(c,lines)
@@ -52,4 +56,4 @@ export function pad(root,onChange){
  root.querySelector('[data-clear]').onclick=()=>{lines.length=n=0;current=null;refresh()}
  root.querySelector('[data-undo]').onclick=()=>{n-=lines.pop()?.length||0;current=null;refresh()}
 }
-export const padHTML='<p>Assine utilizando seu dedo ou mouse</p><canvas class="q-ink" aria-label="Área para assinatura manuscrita"></canvas><div class="actions"><button type="button" class="button secondary" data-undo>Desfazer</button><button type="button" class="button secondary" data-clear>Limpar assinatura</button></div>'
+export const padHTML='<p>Assine utilizando seu dedo ou mouse</p><canvas class="q-ink" aria-label="Área para assinatura manuscrita"></canvas><div class="actions"><button type="button" class="button secondary" data-undo>Desfazer</button><button type="button" class="button secondary" data-clear>Limpar</button></div>'

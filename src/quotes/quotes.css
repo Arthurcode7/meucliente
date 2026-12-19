@@ -6,50 +6,79 @@
 #quotes :is(label,input,select,button,.button,.panel),.q-public :is(label,input,.button){ min-width:0; max-width:100% }
 #quotes .button { white-space:normal; height:auto }
 #quotes small,.q-paper small { color:var(--muted); font-size:var(--caption) }
-.q-stats { display:grid; gap:10px; grid-template-columns:repeat(5,minmax(0,1fr)) }
-.q-stats .panel { padding:15px; display:grid; gap:6px; align-content:start }
-.q-stats strong { font:750 1.6rem 'Manrope Variable',sans-serif }
-.q-stats .panel:nth-child(3) strong { color:var(--success) }
 .q-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(110px,auto) 18px; align-items:center; gap:12px; padding:16px 4px; border-top:1px solid var(--line); transition:background-color .2s }
-.q-row:hover,.q-steps button:hover { background:var(--soft) }
+.q-row:hover { background:var(--soft) }
 .q-row>span { display:grid; gap:5px; font-size:.9rem }
 .q-row>span+span { justify-items:end; text-align:right }
 .q-row strong { font-size:1rem }
-.q-box,.q-totals { border:1px solid var(--line); border-radius:14px; padding:14px }
-.q-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(245px,30%); gap:var(--gap); align-items:start }
-.q-side { position:sticky; top:88px }
+.q-totals { border:1px solid var(--line); border-radius:14px; padding:14px }
 .q-totals>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; font-size:.88rem; padding:4px 0 }
 .q-totals dd { font-weight:650 }
 .q-totals .q-total { font-size:1.06rem; font-weight:750; color:var(--primary-text); margin:6px 0; border-block:1px solid var(--line); padding:10px 0 }
-.q-steps { display:flex; flex-wrap:wrap; gap:4px }
-.q-steps button { padding:10px; border-radius:10px; font-weight:650; font-size:.84rem; color:var(--muted) }
-.q-steps [aria-current=step],.q-steps [aria-current=step]:hover { color:white; background:var(--primary) }
 #quotes summary,.q-public summary { cursor:pointer; font-weight:650; color:var(--primary-text); padding-block:10px }
-#quotes textarea[name=terms] { min-height:320px }
+.q-paper img { max-width:100%; max-height:360px; object-fit:contain; border-radius:8px; background:white }
+.q-paper section img { width:min(340px,100%) }
+#dialog img { max-height:70dvh; object-fit:contain }
 #q-work { scroll-margin-top:85px }
 .q-paper { line-height:1.6 }
 .q-paper h3 { color:var(--primary-text); margin-bottom:6px }
 .q-paper p { font-size:.93rem; white-space:pre-wrap }
 .q-line { border-top:1px solid var(--line); padding:10px 0 }
 .q-ink { width:100%; aspect-ratio:5/2; display:block; touch-action:none; cursor:crosshair; background:linear-gradient(#fff 79%,#c0c5dd 79%,#c0c5dd 80%,#fff 80%); border:1px solid var(--field-line); border-radius:10px }
-.q-paper img,#q-step img { object-fit:contain; max-height:340px; background:white; border-radius:10px }
-.q-paper section img,#q-step img[alt=Assinatura] { width:min(360px,100%) }
-img.q-logo,#q-step img.q-logo { max-width:135px; max-height:70px }
-#q-mobile-summary { display:none }
-@media(max-width:1050px){
- #q-mobile-summary { display:block; position:sticky; z-index:2; top:0; padding:8px 12px; background:var(--soft); color:var(--primary-text); font-weight:700; border-radius:10px }
- .q-grid { grid-template-columns:minmax(0,1fr) }
- .q-side { position:static }
- .q-stats { grid-template-columns:repeat(3,minmax(0,1fr)) }
-}
 @media(max-width:600px){
- .q-stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
- .q-stats .panel:first-child { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between }
- .q-steps { display:grid; grid-template-columns:repeat(3,1fr) }
- .q-steps button { padding:10px 1px; font-size:.77rem }
  .q-row { grid-template-columns:minmax(0,1fr) 18px }
  .q-row svg { grid-column:2; grid-row:1 }
  .q-row>span+span { justify-items:start; text-align:left }
- #quotes #q-step .q-paper { border:0; box-shadow:none; padding:0 }
- .q-box { padding:10px }
+}
+
+#q-work { max-width:960px; width:100%; margin:auto }
+#q-work :is(input,textarea,select,button,summary) { scroll-margin-block:130px }
+#quotes #q-sheet { padding:0 clamp(14px,3vw,32px); overflow:visible }
+.q-strip,.q-title,.q-service>div { display:flex; align-items:center; gap:12px }
+.q-strip { position:sticky; top:0; z-index:3; padding:14px 0; background:var(--bg) }
+.q-strip h1 { font-size:1.35rem }
+.q-strip>div:first-child { flex:1 }
+.q-strip strong { display:block; color:var(--primary-text); font-size:1.25rem; font-weight:750 }
+.q-strip>div+div { text-align:right; padding-right:6px }
+.q-section { padding:24px 0 }
+.q-section+.q-section,.q-service+.q-service { border-top:1px solid var(--line) }
+.q-title { flex-wrap:wrap; gap:9px }
+.q-title h2 { font-size:1.1rem; margin-right:auto }
+#quotes .q-title small { color:var(--primary-text); font-weight:750; font-size:.8rem; background:var(--soft); padding:6px 8px; border-radius:9px }
+.q-section :is(details,p) { font-size:.9rem }
+.q-section summary { width:fit-content }
+.q-section .prewrap { line-height:1.65 }
+.q-service { display:grid; grid-template-columns:minmax(0,2fr) minmax(95px,.65fr) minmax(140px,1fr) minmax(140px,auto); gap:12px; align-items:end; padding:12px 0 }
+.q-service>div { justify-content:flex-end; min-height:44px; gap:6px }
+.q-service>small { grid-column:1/-1 }
+.q-service .icon-button:hover { color:var(--danger) }
+#q-error { color:var(--danger) }
+#q-error:empty,#q-extra:empty,#q-items:empty { display:none }
+#quotes .actions .q-file { position:relative; flex:0 1 auto; cursor:pointer; overflow:hidden; display:inline-flex }
+.q-file input { position:absolute; inset:0; opacity:0; cursor:pointer; height:100%; width:100% }
+.q-file:focus-within { outline:2px solid var(--primary); outline-offset:3px }
+.q-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:16px }
+.q-photo { display:grid; gap:10px; padding-top:14px; max-width:325px }
+.q-photo img { width:100%; height:140px; object-fit:cover; border-radius:12px }
+.q-logo { width:36px }
+@media(prefers-reduced-motion:no-preference){
+ .q-photo,.q-service { animation:q-arrive .18s ease-out }
+ @keyframes q-arrive { from { opacity:0; transform:translateY(4px) } }
+}
+@media(max-width:820px){
+ .q-service { grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) }
+ .q-service>:first-child,.q-service>div { grid-column:1/-1 }
+ .q-service>div { justify-content:space-between }
+}
+@media(max-width:600px){
+ .q-strip { flex-wrap:wrap; gap:6px; padding:8px 0 }
+ .q-strip>div:first-child { flex-basis:100%; display:flex; flex-wrap:wrap; gap:4px; justify-content:space-between; align-items:center }
+ .q-strip h1 { font-size:1rem }
+ .q-strip strong { font-size:1.08rem }
+ .q-strip>div+div { flex:1; text-align:left }
+ .q-strip .button { font-size:.84rem; padding-inline:10px }
+ .q-section { gap:12px; padding:18px 0 }
+ #quotes .actions .q-file { flex:1 1 180px }
+ #q-sheet :is(input,select,textarea) { font-size:1rem }
+ .q-title .button { padding:8px; font-size:.8rem }
 }

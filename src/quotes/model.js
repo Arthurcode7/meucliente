@@ -3,48 +3,52 @@ export const states={draft:'Rascunho',pending:'Pendente de aprovação',approved
 export const categories=['Serviço','Mão de obra','Material','Peça','Produto','Outros']
 export const units=['Unidade','Hora','Dia','Metro','m²','Litro','Quilograma','Sessão','Serviço completo']
 export const payments=['PIX','Dinheiro','Cartão de crédito','Cartão de débito','Transferência bancária','Pagamento parcelado','Entrada mais saldo restante','Outra']
+export const photoLimit=5
 export const models={
- Geral:['Descrição do serviço','Local de execução','Materiais necessários','Informações complementares'],
- Automotivo:['Marca','Modelo','Ano','Placa','Cor','Quilometragem','Estado atual','Danos identificados','Peças ou áreas afetadas','Serviços necessários'],
- 'Beleza e estética':['Procedimentos','Produtos utilizados','Sessões','Duração estimada','Profissional','Observações específicas'],
- 'Serviços residenciais':['Endereço de execução','Área em m²','Ambientes','Materiais','Mão de obra','Prazo estimado']
+ 'Serviços gerais':[],Automotivo:['Veículo','Placa'],'Beleza e estética':['Procedimento'],
+ 'Construção e reformas':['Local de execução'],'Assistência técnica':['Equipamento'],Outros:[]
 }
 export const clauses=`Validade
-Os valores e condições apresentados neste orçamento são válidos até a data de validade indicada no documento.
+Os valores apresentados neste orçamento são válidos até a data de validade indicada no documento.
 
 Autorização
 A aprovação deste orçamento representa a autorização para execução dos serviços expressamente descritos, conforme os valores e condições apresentados.
 
 Serviços adicionais
-Qualquer serviço adicional não previsto neste orçamento deverá ser informado ao cliente e dependerá de sua aprovação antes da execução.
+Qualquer serviço adicional não previsto neste orçamento deverá ser informado ao cliente e dependerá de sua autorização prévia.
 
-Condições de pagamento
-O pagamento deverá seguir as condições, valores e prazos estabelecidos neste documento.
+Pagamento
+O pagamento deverá respeitar as condições comerciais estabelecidas neste documento.
 
-Prazo de execução
-Os prazos informados deverão considerar as condições de execução do serviço, disponibilidade de materiais e eventuais imprevistos, que deverão ser comunicados ao cliente.
-
-Garantia
-As condições de garantia deverão ser informadas conforme a natureza do serviço e a legislação aplicável, sem prejuízo dos direitos legais do consumidor.
-
-Cancelamento
-Eventuais solicitações de cancelamento deverão observar as condições previamente acordadas e a legislação aplicável.
-
-Ciência e concordância
-Declaro que tive acesso às informações, valores, serviços e condições apresentados neste orçamento e concordo com seu conteúdo.`
-export const consent='Li e concordo com os serviços, valores e termos apresentados neste orçamento.'
+Direitos do consumidor
+Permanecem assegurados os direitos e garantias previstos na legislação aplicável.`
+export const consent='Li e concordo com os serviços, valores e condições apresentados neste orçamento.'
 export const party={name:'Nome',phone:'Telefone',whats:'WhatsApp',email:'E-mail',tax:'CPF ou CNPJ (opcional)',address:'Endereço'}
 export const business={...party,name:'Nome comercial',legal:'Razão social',owner:'Responsável',header:'Cabeçalho',footer:'Rodapé'}
 export const customer={...party,name:'Nome completo',notes:'Observações para o documento'}
 export const info={title:'Título',issued:'Emissão',valid:'Validade',start:'Início previsto',end:'Conclusão prevista',category:'Categoria',professional:'Profissional responsável',description:'Descrição geral',notes:'Observações'}
 export const item=()=>({name:'',description:'',category:categories[0],unit:units[0],qty:'1',price:'',discount:'',kind:'R$'})
 export const fields=labels=>labels.map(label=>({label,value:''}))
-export function fresh(ctx,p={}) {
+export function fresh(ctx){
  const date=new Date()
- date.setDate(date.getDate()+Number(p.days||10))
- return {company:p.company??{name:ctx.org.name,phone:ctx.org.phone||'',owner:ctx.profile?.name||'',email:ctx.session.user.email||''},client:{},
-  professional:ctx.profile?.name||'',issued:localDate(),valid:localDate(date),title:'',model:'Geral',details:fields(models.Geral),items:[item()],photos:[],
-  color:p.color||'#513ce6',style:p.style||'Moderno',logo:p.logo||'',terms:p.terms??clauses,method:p.method||'PIX',conditions:p.conditions||'',count:'1',kind:'R$',discount:'',fee:'',deposit:''}
+ date.setDate(date.getDate()+7)
+ const model=({'Oficina mecânica':'Automotivo','Salão de beleza':'Beleza e estética',Barbearia:'Beleza e estética','Assistência técnica':'Assistência técnica'})[ctx.org.segment]||'Serviços gerais'
+ return {simple:true,company:{name:ctx.org.name||ctx.profile?.name||''},client:{},issued:localDate(),valid:localDate(date),title:'',model,
+  details:fields(models[model]),items:[item()],photos:[],terms:clauses,conditions:'',notes:'',count:'1',kind:'R$',discount:'',fee:'',deposit:''}
+}
+export function payment(d){return [d.method,d.due,d.conditions].filter(Boolean).join(' · ')}
+export function startCopy(doc){
+ const copy=structuredClone(doc)
+ delete copy.companySign
+ delete copy.logo
+ delete copy.logoHash
+ delete copy.company.header
+ delete copy.company.footer
+ const date=new Date()
+ copy.issued=localDate(date)
+ date.setDate(date.getDate()+7)
+ copy.valid=localDate(date)
+ return copy
 }
 export function decimal(s,places=2){
  const parts=String(s||'0').replace(',','.').split('.')
@@ -77,7 +81,8 @@ export function calculate(d){
  return {lines,groups,gross:bounded(gross),discount:bounded(discount),fee:bounded(fee),deposit:bounded(deposit),total:bounded(total),balance:bounded(balance),installments}
 }
 export const brl=n=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(Number(n)/100)
-export function totals(m){
+export function totals(m,simple=false){
+ if(simple)return [['Subtotal',brl(m.gross)],...(m.discount?[['Desconto',brl(-m.discount)]]:[]),['Total',brl(m.total)]]
  const pieces=m.installments
  return [...Object.entries(m.groups).filter(([,n])=>n),['Subtotal',m.gross],['Descontos',-m.discount||0],['Acréscimos',m.fee],['Total',m.total],['Entrada',m.deposit],['Saldo',m.balance]].map(([k,n])=>[k,brl(n)]).concat([...new Set(pieces)].map(x=>['Parcelas',pieces.filter(n=>n===x).length+' × '+brl(x)]))
 }

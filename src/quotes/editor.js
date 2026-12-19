@@ -1,19 +1,10 @@
-import {input,select,area,popup,closePopup,toast} from '../components/ui.js'
-import {escape as e} from '../utils/data.js'
-import {categories,units,item,models,fields,customer,business,info,payments,clauses,calculate,brl} from './model.js'
-import {pdfAction,pdfActions,btn,documentView,listen,request,jpg,summary} from './view.js'
-import {pad,padHTML,validInk,inkImage} from './ink.js'
-import {findCustomers,assign} from './page.js'
+import {input,select,area,popup,closePopup,toast,icon} from '../components/ui.js'
+import {escape as e,formatDate} from '../utils/data.js'
+import {models,fields,calculate,brl,item,photoLimit,payment} from './model.js'
+import {btn,request,listen,pdfAction,jpg,shareFile} from './view.js'
+import {findCustomers,assign,share} from './page.js'
 import {sync} from './sync.js'
 
-const mount=()=>document.querySelector('#q-work')
-const options=(label,name,values,v)=>select(label,name,values.map(x=>[x,x]),v)
-const grid=body=>'<div class="form-grid">'+body+'</div>'
-const money=(label,key,value)=>input(label,key,value,{inputmode:'decimal',max:16})
-function group(labels,obj,path=''){
- return grid(Object.entries(labels).map(([k,v])=>['notes','description'].includes(k)?area(v,path+k,obj[k]):
- input(v,path+k,obj[k],{type:['issued','valid','start','end'].includes(k)?'date':k==='email'?'email':'text',max:500})).join(''))
-}
 function update(obj,target){
  const parts=target.name.split('.'),last=parts.pop()
  for(const k of parts)obj=obj[k]
@@ -35,195 +26,164 @@ async function compress(file){
   throw Error('Escolha uma imagem menor.')
  }finally{bitmap.close()}
 }
-const upload=(label,name,attr='')=>`<label>${label}<input type="file" name="${name}" accept="image/jpeg,image/png,image/webp" ${attr}></label>`
-const company=d=>group(business,d.company,'company.')+upload('Logotipo','logo')+
- (d.logo?`<div class="actions"><img alt="Logo" class="q-logo" src="${jpg(d.logo)}">${btn('removeLogo','Remover logo')}</div>`:'')+
- grid(options('Estilo do PDF','style',['Clássico','Moderno','Minimalista'],d.style)+input('Cor principal','color',d.color,{type:'color'}))
-const terms=d=>'<p>Modelo comercial editável. Revise as cláusulas para o seu serviço e respeite os direitos do consumidor.</p>'+area('Termos comerciais','terms',d.terms,12000)+btn('reset','Usar modelo inicial')
-const method=d=>options('Pagamento','method',payments,d.method)+area('Condições adicionais','conditions',d.conditions)
-export function settings(ctx,p){
- const root=mount()
- function render(){
-  root.innerHTML=`<section class="panel stack"><h1>Personalizar orçamentos</h1>
-  <p>Os padrões valem para novos documentos. Preencha apenas informações necessárias.</p>
-  ${company(p)}${input('Validade em dias (1 a 365)','days',p.days,{type:'number'})}${method(p)}${terms(p)}
-  <h2>Biblioteca de termos</h2>
-  ${p.templates.map((x,i)=>input('Modelo '+(i+1),'templates.'+i+'.name',x.name)+area('Cláusulas','templates.'+i+'.terms',x.terms,12000)+`<div class="actions">${btn('use:'+i,'Definir como padrão')}${btn('del:'+i,'Remover modelo')}</div>`).join('')}
-  <div class="actions">${btn('add','Copiar termos para biblioteca')}${btn('defaults','Salvar padrões',true)}</div></section>`
- }
- render()
- root.oninput=ev=>{if(ev.target.type!=='file')update(p,ev.target)}
- root.onchange=async ev=>{
-  if(ev.target.name==='logo')try{p.logo=await compress(ev.target.files[0]);render()}catch(err){toast(err.message)}
- }
- listen(root,async key=>{
-  const [a,i]=key.split(':')
-  if(a==='removeLogo')p.logo=''
-  if(a==='reset'&&confirm('Substituir os termos padrão?'))p.terms=clauses
-  if(a==='add'&&p.templates.length>=20)throw Error('Limite de 20 modelos.')
-  if(a==='add')p.templates.push({name:'Modelo '+(p.templates.length+1),terms:p.terms})
-  if(a==='del')p.templates.splice(i,1)
-  if(a==='use')p.terms=p.templates[i].terms
-  if(a==='defaults'){
-   await request(a,{preferences:p,logo:p.logo},ctx)
-   toast('Padrões salvos.');return ctx.go('/app/orcamentos')
-  }
-  render()
- })
+
+const section=(n,title,body,action='')=>`<section class="stack q-section"><div class="q-title"><small>0${n}</small><h2>${title}</h2>${action}</div>${body}</section>`
+const money=(label,k,v)=>input(label,k,v,{inputmode:'decimal',max:16,placeholder:'0,00'})
+function service(x,i){
+ const k='items.'+i+'.'
+ return `<div class="q-service">
+ ${input('Descrição',k+'name',x.name,{max:500,placeholder:'Serviço ou material'})}
+ ${money('Quantidade',k+'qty',x.qty)}${money('Valor unitário (R$)',k+'price',x.price)}
+ <div><strong data-line="${i}"></strong><button class="icon-button" type="button" data-do="remove:${i}" aria-label="Remover serviço ${i+1}">${icon('trash-2',17)}</button></div>
+ ${x.description||x.discount?`<small>${e(x.description)} ${x.discount?'Desconto '+e(x.discount+' '+x.kind):''}</small>`:''}</div>`
 }
-const steps=['Empresa','Cliente','Proposta','Segmento','Itens','Pagamento','Fotos','Termos','Revisão']
-const discount=(x,path='')=>money('Desconto',path+'discount',x.discount)+options('Tipo de desconto',path+'kind',['R$','%'],x.kind)
-function lines(d){
- return `<datalist id="q-units">${units.map(x=>'<option>'+x+'</option>').join('')}</datalist>`+
- d.items.map((x,i)=>{
-  const k='items.'+i+'.'
-  return `<section class="stack q-box"><div class="panel-heading"><h3>Item ${i+1}</h3><strong data-line="${i}"></strong></div>
-  ${input('Produto ou serviço',k+'name',x.name)}${area('Descrição detalhada',k+'description',x.description)}
-  ${grid(options('Categoria',k+'category',categories,x.category)+input('Unidade ou medida personalizada',k+'unit',x.unit).replace('<input','<input list="q-units"')+
-   money('Quantidade',k+'qty',x.qty)+money('Valor unitário (R$)',k+'price',x.price)+discount(x,k))}
-  <div class="actions">${i?btn('up:'+i,'Subir'):''}${i<d.items.length-1?btn('down:'+i,'Descer'):''}${btn('dup:'+i,'Duplicar item')}${btn('remove:'+i,'Remover item')}</div></section>`
- }).join('')+btn('add','Adicionar item',false,'plus')
+function photos(d){
+ const picker=(label,name,attr,symbol)=>`<label class="button secondary q-file">${icon(symbol,18)}${label}<input type="file" accept="image/jpeg,image/png,image/webp" name="${name}" ${attr}></label>`
+ return `<div class="actions">${d.photos.length<photoLimit?picker('Tirar foto','camera','capture="environment"','camera')+picker('Adicionar da galeria','gallery','multiple','image'):''}
+ <small>${d.photos.length} de ${photoLimit} · Opcional</small></div>
+ <div class="q-photos">${d.photos.map((x,i)=>`<div class="q-photo">
+ <button type="button" data-do="zoom:${i}"><img src="${jpg(x.data)}" loading="lazy" alt="Ampliar foto ${i+1}"></button>
+ ${input('Legenda','photos.'+i+'.caption',x.caption,{max:500})}
+ <label class="check"><input type="checkbox" name="photos.${i}.show" ${x.show?'checked':''}>Incluir no PDF e no link</label>
+ ${btn('drop:'+i,'Excluir foto',false,'trash-2')}</div>`).join('')}</div>`
 }
-const photos=d=>`<p>Até 6 fotos. Apenas as selecionadas aparecem para o cliente e no PDF.</p>
- ${grid(upload('Galeria','gallery','multiple')+upload('Fotografar','camera','capture="environment"'))}
- ${d.photos.map((x,i)=>`<section class="stack q-box"><img alt="Foto ${i+1}" src="${jpg(x.data)}">
- ${input('Legenda','photos.'+i+'.caption',x.caption)}<label class="check"><input type="checkbox" name="photos.${i}.show" ${x.show?'checked':''}>Incluir no documento</label>${btn('drop:'+i,'Excluir foto')}</section>`).join('')}`
-function signCompany(d,accept){
- const dialog=popup('Assinatura do responsável','<div class="stack">'+padHTML+btn('sign','Confirmar assinatura',true)+'</div>')
- let lines=[]
- pad(dialog,l=>{lines=l})
- listen(dialog.querySelector('.stack'),()=>{
-  if(!validInk(lines))throw Error('Assine na área indicada.')
-  d.companySign=lines;closePopup();accept()
- })
+function optional(d){
+ return d.details.length?`<details ${d.details.some(x=>x.value)?'open':''}><summary>${e(d.details.map(x=>x.label).join(' e '))} (opcional)</summary><div class="form-grid">${d.details.map((x,i)=>input(e(x.label),'details.'+i+'.value',x.value,{max:500})).join('')}</div></details>`:''
 }
-export function editor(ctx,q,prefs,secret){
- const root=mount(),d=q.doc
- let step=0,busy=false
- const choices=[...Object.entries(models).map(([name,fields])=>({name,fields})),...prefs.models]
- root.innerHTML=`<div class="stack"><div><h1>${q.number||'Novo orçamento'}</h1><small role="status">${q.number?'Versão '+q.version:'Número gerado ao salvar'}</small></div>
- <div id="q-mobile-summary"></div><nav aria-label="Etapas" class="q-steps"></nav>
- <div class="q-grid"><section class="panel stack" id="q-step"></section>
- <aside class="panel stack q-side"><h3>Resumo da proposta</h3><div id="q-sum"></div>${btn('save','Salvar rascunho')}${btn('view','Gerenciar rascunho')}</aside></div></div>`
- const box=root.querySelector('#q-step'),status=root.querySelector('[role=status]'),syncer=sync(ctx,q,status,secret)
+export function editor(ctx,q,secret){
+ const root=document.querySelector('#q-work'),d=q.doc
+ let busy=false
+ root.innerHTML=`<div class="q-strip"><div><h1>${q.number||'Novo orçamento'}</h1><small role="status">${q.number?'Rascunho · v'+q.version:'Rascunho'}</small></div>
+ <div><small>Total</small><strong id="q-total"></strong></div>${btn('issue','Salvar orçamento',true,'check')}</div>
+ <div class="panel" id="q-sheet"></div>`
+ const box=root.querySelector('#q-sheet'),syncer=sync(ctx,q,root.querySelector('[role=status]'),secret)
+ const el=sel=>root.querySelector(sel)
  function amount(){
-  const sum=root.querySelector('#q-sum')
   try{
-   d.money=calculate(d);root.querySelector("#q-mobile-summary").textContent="Total · "+brl(d.money.total);sum.innerHTML=summary(d.money)
-   root.querySelectorAll('[data-line]').forEach(el=>{el.textContent=brl(d.money.lines[el.dataset.line].total)})
-  }catch(err){root.querySelector("#q-mobile-summary").textContent=err.message;sum.textContent=err.message;root.querySelectorAll('[data-line]').forEach(el=>el.textContent='—')}
- }
- function content(){
-  switch(step){
-   case 0:return company(d)
-   case 1:return `<div class="actions">${input('Buscar no cadastro','lookup')}${btn('lookup','Buscar cliente')}${btn('new','Novo cliente')}</div><div id="q-results" class="stack"></div>
-    <p>${q.customer?'Cliente vinculado. Ajustes abaixo valem apenas para esta proposta.':'Busque ou cadastre um cliente para emitir.'}</p>${group(customer,d.client,'client.')}`
-   case 2:return group(info,d)
-   case 3:return options('Modelo','model',choices.map(x=>x.name),d.model)+d.details.map((x,i)=>`<div class="q-box stack">${input('Campo '+(i+1),'details.'+i+'.label',x.label)}${area('Informação','details.'+i+'.value',x.value)}${btn('erase:'+i,'Remover campo')}</div>`).join('')+
-    `<div class="actions">${btn('field','Adicionar campo')}${btn('model','Salvar modelo de campos')}</div>`
-   case 4:return lines(d)
-   case 5:return grid(discount(d)+money('Taxas adicionais','fee',d.fee)+money('Entrada','deposit',d.deposit)+input('Parcelas do saldo','count',d.count,{type:'number'})+input('Vencimentos','due',d.due,{max:500}))+method(d)
-   case 6:return photos(d)
-   case 7:return (prefs.templates.length?select('Modelo de termos','template',[['','Escolha um modelo'],...prefs.templates.map((t,i)=>[i,t.name])]):'')+terms(d)+
-    (d.companySign?`<img alt="Assinatura" src="${inkImage(d.companySign)}">${btn('clear','Remover assinatura')}`:btn('sign','Assinar como responsável (opcional)'))
-   case 8:try{d.money=calculate(d);return documentView(q)+'<div class="actions">'+pdfActions+btn('issue','Emitir orçamento',true)+'</div>'}catch(err){return e(err.message)}
+   d.money=calculate(d)
+   el('#q-total').textContent=brl(d.money.total)
+   root.querySelectorAll('[data-line]').forEach(t=>t.textContent=brl(d.money.lines[t.dataset.line].total))
+   el('#q-error').textContent=''
+  }catch(err){
+   el('#q-total').textContent='—';el('#q-error').textContent=err.message
+   root.querySelectorAll('[data-line]').forEach(t=>t.textContent='—')
   }
  }
  function render(){
-  root.querySelector('nav').innerHTML=steps.map((s,i)=>`<button type="button" data-do="step:${i}" ${i===step?'aria-current="step"':''}>${i+1}. ${s}</button>`).join('')
-  box.innerHTML=`<h2 tabindex="-1">${steps[step]}</h2>${content()}<div class="actions">${step?btn('back','Anterior'):''}${step<8?btn('next','Continuar',true):''}</div>`
+  const segments=[...new Set([...Object.keys(models),d.model])]
+  box.innerHTML=section(1,'Cliente',`<div class="form-grid">
+  ${input('Nome do cliente','client.name',d.client.name,{required:true,max:500})}
+  ${input('Telefone (opcional)','client.phone',d.client.phone,{type:'tel',max:40})}
+  ${select('Segmento','model',segments.map(x=>[x,x]),d.model)}
+  <div class="actions">${q.customer?btn('unlink','Desvincular cliente'):btn('new','Cadastrar no CRM',false,'user-round-plus')}</div></div>
+  <div id="q-extra">${optional(d)}</div>`,btn('lookup','Buscar cliente',false,'users-round'))+
+  section(2,'Serviços e valores',`<div id="q-items">${d.items.map(service).join('')}</div>
+  <div>${btn('add','Adicionar serviço',false,'plus')}</div>
+  <details ${d.discount?'open':''}><summary>Aplicar desconto</summary><div class="form-grid">
+  ${money('Desconto','discount',d.discount)}${select('Tipo','kind',[['R$','Reais (R$)'],['%','Porcentagem (%)']],d.kind)}</div></details><p role="alert" id="q-error"></p>`)+
+  section(3,'Fotografias',`<div id="q-gallery">${photos(d)}</div>`)+
+  section(4,'Condições do orçamento',`<div class="form-grid">
+  ${input('Válido até','valid',d.valid,{type:'date'})}
+  ${input('Condições de pagamento','conditions',d.conditions,{placeholder:'Ex. 50% de entrada e o restante na entrega',max:500})}</div>
+  ${area('Observações adicionais (opcional)','notes',d.notes)}
+  ${!d.simple?`<details><summary>Condições anteriores</summary><p>${e(payment(d))}</p><p>Entrada ${brl(d.money.deposit)} · Taxas ${brl(d.money.fee)} · ${e(d.count)} parcela(s)</p></details>`:''}
+  <details><summary>Termos comerciais</summary><p class="prewrap">${e(d.terms)}</p></details>`)+
+  section(5,'Assinatura e finalização',`<p>Salve sem assinatura ou apresente ao cliente para leitura e assinatura.</p>
+  <details ${!d.company.name?'open':''}><summary>Emitente · ${e(d.company.name||'Completar nome')}</summary>${input('Profissional ou estabelecimento','company.name',d.company.name,{max:500})}<small>Emissão em ${formatDate(d.issued)}</small></details>
+  <div class="actions">${btn('issue','Salvar orçamento',true,'check')}${btn('preview','Gerar PDF',false,'file-text')}${btn('file','Compartilhar',false,'share-2')}</div>
+  <div class="actions">${btn('local','Assinar presencialmente',false,'pen-line')}${btn('draft','Gerenciar rascunho')}</div>`)
   amount()
  }
- function save(signed=false){if(!signed&&d.companySign){delete d.companySign;toast('Conteúdo alterado. Assine novamente como responsável.')}syncer.mark();render()}
- async function choose(c){assign(q,c);save()}
- root.oninput=ev=>{
-  const t=ev.target
-  if(['lookup','model','template'].includes(t.name)||t.type==='file')return
-  if(d.companySign){delete d.companySign;toast('Conteúdo alterado. Assine novamente como responsável.')}
-  update(d,t);amount();syncer.mark()
+ function mark(){
+  if(d.companySign)delete d.companySign
+  if(d.simple)d.title=d.items[0]?.name||''
+  amount();syncer.mark()
  }
- root.onchange=async ev=>{
+ function choose(c){assign(q,c);render();mark()}
+ async function lookup(){
+  const dialog=popup('Buscar cliente',`<form class="stack">${input('Nome ou telefone','term',d.client.name)}<button type="submit" class="button primary">Pesquisar</button><div class="stack" id="q-results"></div></form>`)
+  const result=dialog.querySelector('#q-results'),form=dialog.querySelector('form')
+  let found=[]
+  form.onsubmit=async ev=>{
+   ev.preventDefault()
+   result.textContent='Buscando…'
+   try{
+    found=await findCustomers(ctx,form.elements.term.value)
+    result.innerHTML=found.map((x,i)=>btn(String(i),e(x.name)+' · '+e(x.phone||x.email||''))).join('')||'Nenhum cliente encontrado.'
+   }catch(err){result.textContent=err.message}
+  }
+  listen(result,i=>{closePopup();choose(found[i])})
+  form.requestSubmit()
+ }
+ async function register(){
+  const {customerEditor,bindCustomerEditor}=await import('../pages/customers.js')
+  const result=await customerEditor(ctx,null)
+  const dialog=popup('Novo cliente',result.html.slice(result.html.indexOf('<form')))
+  const form=dialog.querySelector('form')
+  for(const k of ['name','phone','email'])form.elements[k].value=d.client[k]||''
+  bindCustomerEditor({...ctx,go:path=>{
+   const data=Object.fromEntries(new FormData(form))
+   closePopup();choose({...data,id:path.split('/').pop()})
+  }},null,result)
+ }
+ box.oninput=ev=>{
   const t=ev.target
+  if(t.type==='file'||t.name==='model'||!t.name)return
+  update(d,t);mark()
+ }
+ box.onchange=async ev=>{
+  const t=ev.target
+  if(t.name==='model'){
+   if(d.details.some(x=>x.value)&&!confirm('Substituir os dados do segmento nesta proposta?')){t.value=d.model;return}
+   d.model=t.value;d.details=fields(models[d.model]||[])
+   el('#q-extra').innerHTML=optional(d);mark()
+  }
+  if(t.type!=='file'||!t.files.length)return
+  busy=true;el('#q-gallery').inert=true
   try{
-   if(t.name==='model'){
-    if(!d.details.some(x=>x.value)||confirm('Substituir os campos desta proposta?')){
-     d.model=t.value;d.details=fields(choices[t.selectedIndex].fields);save()
-    }else render()
-   }
-   if(t.name==='template'&&t.value!==''&&confirm('Substituir os termos da proposta?')){d.terms=prefs.templates[t.value].terms;save()}
-   if(t.type==='file'){
-    busy=true
-    if(t.name==='logo')d.logo=await compress(t.files[0])
-    else{
-     if(d.photos.length+t.files.length>6)throw Error('Limite de seis fotos por orçamento.')
-     for(const file of t.files){d.photos.push({data:await compress(file),show:false,caption:''});syncer.mark()}
-    }
-    save()
-   }
-  }catch(err){toast(err.message);render()}finally{if(t.type==='file')busy=false}
+   if(d.photos.length+t.files.length>photoLimit)throw Error('Limite de '+photoLimit+' fotos.')
+   for(const file of t.files){d.photos.push({data:await compress(file),show:false,caption:''});mark()}
+  }catch(error){toast(error.message)}finally{el('#q-gallery').inert=false;el('#q-gallery').innerHTML=photos(d);busy=false}
  }
- let found=[]
  listen(root,async key=>{
   if(busy)throw Error('Aguarde a operação atual.')
-  const [a,i]=key.split(':'),n=Number(i)
-  if(['step','next','back'].includes(a)){
-   step=a==='step'?n:step+(a==='next'?1:-1)
-   render();box.querySelector('h2').focus({preventScroll:true});root.scrollIntoView({block:'start'});return
+  const [a,i]=key.split(':')
+  if(a==='lookup')return lookup()
+  if(a==='new')return register()
+  if(a==='unlink'){q.customer=null;d.client={};render();mark();return}
+  if(a==='zoom')return popup('Fotografia',`<img src="${jpg(d.photos[i].data)}" alt="${e(d.photos[i].caption||'Fotografia')}">`)
+  if(a==='drop'){d.photos.splice(i,1);el('#q-gallery').innerHTML=photos(d);mark();return}
+  if(['add','remove'].includes(a)){
+   if(a==='add'){
+    if(d.items.length>=100)throw Error('Limite de 100 serviços.')
+    d.items.push(item())
+   }else d.items.splice(i,1)
+   el('#q-items').innerHTML=d.items.map(service).join('')
+   if(a==='add')el('[name="items.'+(d.items.length-1)+'.name"]').focus()
+   mark();return
   }
-  if(a==='lookup'){
-   found=await findCustomers(ctx,box.querySelector('[name=lookup]').value)
-   if(step===1)box.querySelector('#q-results').innerHTML=found.map((x,j)=>btn('select:'+j,e(x.name)+' · '+e(x.phone||x.email||''))).join('')||'Nenhum cliente ativo encontrado.'
-   return
+  if(a!=='draft'){
+   if(!d.client.name?.trim()){el('[name="client.name"]').focus();throw Error('Informe o nome do cliente.')}
+   if(!d.company.name?.trim())throw Error('Complete o nome do emitente.')
+   if(!d.valid||d.valid<d.issued)throw Error('Confira a validade do orçamento.')
+   if(!d.items.length||d.items.some(x=>!x.name.trim()||!x.price.trim()))throw Error('Preencha a descrição e o valor de cada serviço.')
+   d.money=calculate(d)
   }
-  if(a==='select')return choose(found[n])
-  if(a==='new'){
-   const {customerEditor,bindCustomerEditor}=await import('../pages/customers.js')
-   const result=await customerEditor(ctx,null)
-   const dialog=popup('Novo cliente',result.html.slice(result.html.indexOf('<form')))
-   bindCustomerEditor({...ctx,go:async path=>{
-    const form=dialog.querySelector('form')
-    const data=Object.fromEntries(new FormData(form))
-    closePopup();await choose({...data,id:path.split('/').pop()})
-   }},null,result)
-   return
-  }
-  if(a==='model'){
-   const name=prompt('Nome do novo modelo de campos')?.trim()
-   if(!name||choices.some(x=>x.name===name))throw Error('Escolha um nome novo.')
-   const option={name,fields:d.details.map(x=>x.label)}
-   const models=[...prefs.models,option]
-   await request('defaults',{preferences:{...prefs,models},logo:prefs.logo},ctx)
-   prefs.models=models;choices.push(option);d.model=name;toast('Modelo salvo.')
-  }
-  if(a==='sign')return signCompany(d,()=>save(true))
-  if(a==='clear')delete d.companySign
-  if(a==='reset'&&confirm('Substituir os termos?'))d.terms=clauses
-  if(a==='removeLogo')d.logo=''
-  if(a==='drop')d.photos.splice(n,1)
-  if(a==='field'&&d.details.length>=60)throw Error('Limite de 60 campos.')
-  if(['dup','add'].includes(a)&&d.items.length>=100)throw Error('Limite de 100 itens.')
-  if(a==='field')d.details.push({label:'',value:''})
-  if(a==='erase')d.details.splice(n,1)
-  if(a==='add')d.items.push(item())
-  if(a==='dup')d.items.splice(n,0,{...d.items[n]})
-  if(a==='remove')d.items.splice(n,1)
-  if(a==='up'||a==='down')d.items.splice(n+(a==='up'?-1:1),0,d.items.splice(n,1)[0])
-  if(['pdf','preview'].includes(a))return pdfAction(a,q)
-  if(['issue','save','view'].includes(a)){
-   if(a==='issue'&&!confirm('Congelar esta versão para aprovação? Mudanças posteriores exigirão uma nova versão.'))return
-   busy=true;box.inert=true
-   try{
-    syncer.mark();await syncer.flush()
-    if(a==='view')return ctx.go('/app/orcamentos?id='+q.id+'&view=1')
-    if(a==='issue'){
-     await request(a,{id:q.id,revision:q.revision},ctx)
-     return ctx.go('/app/orcamentos?id='+q.id,{replace:true})
-    }
-    toast('Rascunho salvo.')
-   }finally{busy=false;box.inert=false}
-   return
-  }
-  save()
+  busy=true;root.inert=true
+  try{
+   if(!q.revision)syncer.mark()
+   await syncer.flush()
+   if(a==='preview')return await pdfAction(a,q)
+   if(a==='file')return await shareFile(q)
+   const path='/app/orcamentos?id='+q.id
+   if(a==='draft')return ctx.go(path+'&view=1')
+   const issued=await request('issue',{id:q.id,revision:q.revision},ctx)
+   await ctx.go(path,{replace:true})
+   if(a==='local'){
+    const updated=await request('share',{id:q.id,revision:issued.revision},ctx)
+    await ctx.reload();share(ctx,updated,true)
+   }else toast('Orçamento salvo. Pendente de aprovação.')
+  }finally{busy=false;root.inert=false}
  })
  render()
  if(q.local)syncer.mark()

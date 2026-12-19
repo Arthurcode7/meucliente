@@ -50,7 +50,12 @@ export function sync(ctx,q,node,secret){
   job=(async()=>{
    try{
     const {id,revision,doc,customer}=q
-    const result=await request('save',{id,revision,doc,customer},ctx)
+    // Referências valem apenas no mesmo rascunho, posição e revisão.
+    const originals=doc.photos.slice()
+    const photos=originals.map(({data,caption,show,digest,slot},i)=>digest&&slot===i&&revision?{caption,show,digest}:{caption,show,data})
+    const result=await request('save',{id,revision,doc:{...doc,photos},customer},ctx)
+    originals.forEach((photo,slot)=>Object.assign(photo,{slot,digest:result.digests?.[slot]}))
+    delete result.digests
     Object.assign(q,result)
     if(generation===change){
      dirty=false;local=local.then(async()=>{await del(key);if(q.recoveredFrom)await del(prefix(ctx)+q.recoveredFrom)}).catch(()=>{})
@@ -65,10 +70,23 @@ export function sync(ctx,q,node,secret){
   await job
   if(dirty)return flush()
  }
- function online(){if(dirty)flush().catch(()=>{})}
+ function online(){if(dirty&&node.isConnected)flush().catch(()=>{})}
+ function suspend(){clearTimeout(timer);window.removeEventListener('online',online)}
+ function resume(){
+  if(!node.isConnected)return
+  window.addEventListener('online',online)
+  if(navigator.onLine)online()
+ }
+ window.addEventListener('pagehide',suspend)
+ window.addEventListener('pageshow',resume)
  window.addEventListener('online',online)
  const cleanup=new MutationObserver(()=>{
-  if(!node.isConnected){window.removeEventListener('online',online);cleanup.disconnect()}
+  if(!node.isConnected){
+   window.removeEventListener('online',online)
+   window.removeEventListener('pagehide',suspend)
+   window.removeEventListener('pageshow',resume)
+   cleanup.disconnect()
+  }
  })
  cleanup.observe(document.querySelector('#app'),{childList:true,subtree:true})
  return {mark,flush}

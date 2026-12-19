@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {calculate,fresh,item} from '../src/quotes/model.js'
+import {calculate,fresh,item,startCopy,models,photoLimit,totals,clauses} from '../src/quotes/model.js'
 import {validInk} from '../src/quotes/ink.js'
 const draft=()=>fresh({org:{name:'Exemplo'},session:{user:{}}})
 test('Orçamento: centavos, descontos em cascata e parcelas com resto',()=>{
@@ -16,4 +16,28 @@ test('Assinatura recusa toque vazio e traço estático',()=>{
  assert.equal(validInk([]),false)
  assert.equal(validInk([Array(15).fill([1,2])]),false)
  assert.equal(validInk([[[2,3],[86,22],[56,70],[181,420]]]),true)
+})
+
+test('Proposta rápida usa dados mínimos, cinco fotos e total sem campos financeiros extras',()=>{
+ const q=draft()
+ assert.equal(photoLimit,5)
+ assert.equal(q.terms,clauses)
+ assert.equal(q.items[0].qty,'1')
+ assert.ok(!('logo' in q||'color' in q||'style' in q))
+ assert.equal(Date.parse(q.valid)-Date.parse(q.issued),7*86400000)
+ assert.deepEqual(models.Automotivo,['Veículo','Placa'])
+ q.items=['350','250','150'].map(price=>({...item(),price}))
+ assert.equal(calculate(q).total,75000)
+ q.discount='50'
+ assert.deepEqual(totals(calculate(q),true).map(([label])=>label),['Subtotal','Desconto','Total'])
+ assert.equal(calculate(q).total,70000)
+})
+test('Cópia de orçamento antigo mantém conteúdo sem importar marca ou assinatura',()=>{
+ const old={...draft(),companySign:[[[12,10]]],logo:'antigo',company:{name:'Loja',footer:'Antigo'}}
+ const copy=startCopy(old)
+ assert.equal(copy.company.name,'Loja')
+ assert.equal(copy.companySign,undefined)
+ assert.equal(copy.company.footer,undefined)
+ assert.equal(copy.logo,undefined)
+ assert.equal(old.company.footer,'Antigo')
 })

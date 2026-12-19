@@ -2,7 +2,7 @@
 
 CRM em português brasileiro para pequenos negócios. O MeuCliente reúne cadastro de clientes, campos personalizados, tags, atendimentos e exportação em CSV. O plano Básico tem preço previsto de R$ 5,90/mês e limite inicial de 300 clientes ativos por empresa. A cobrança ainda não está disponível.
 
-O [guia de orçamentos](docs/orcamentos.md) explica como ativar a função de servidor, aplicar a migração, personalizar propostas, compartilhar e assinar. A chave privada do Supabase deve ficar exclusivamente no servidor.
+O [guia de orçamentos](docs/orcamentos.md) explica como ativar a função de servidor, aplicar a migração, criar propostas em uma página, compartilhar e assinar. A chave privada do Supabase deve ficar exclusivamente no servidor.
 
 O backend de pagamentos está documentado no [guia do Mercado Pago via Pix](docs/mercadopago.md).
 

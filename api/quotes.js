@@ -1,14 +1,14 @@
 import {createClient} from '@supabase/supabase-js'
 import {createHash,randomBytes} from 'node:crypto'
 import {z} from 'zod'
-import {business,customer,info,categories,payments,calculate,consent} from '../src/quotes/model.js'
+import {business,customer,info,categories,calculate,consent,photoLimit,clauses} from '../src/quotes/model.js'
 import {validInk} from '../src/quotes/ink.js'
 
 const str=z.string().max(500),long=z.string().max(12000),date=z.iso.date(),num=z.string().max(16)
 const optionalDate=z.union([date,z.literal('')]).optional()
 const labels=obj=>Object.fromEntries(Object.keys(obj).map(k=>[k,str.optional()]))
 const party=z.object(labels(business)),kind=z.enum(['%','R$'])
-const common={company:party,style:z.enum(['Clássico','Moderno','Minimalista']),color:z.string().regex(/^#[a-f0-9]{6}$/i),method:z.enum(payments),conditions:long,terms:long}
+const common={company:party,method:str.optional(),conditions:long,terms:long,simple:z.boolean().optional()}
 const fields=z.array(z.object({label:str,value:long})).max(60)
 const line=z.object({name:str,description:long,qty:num,unit:str,category:z.enum(categories),price:num,kind,discount:num})
 const axis=z.int().min(0).max(1000)
@@ -22,19 +22,17 @@ const photo=z.string().max(327680).base64().refine(s=>{
  }
  return false
 })
-const logo=z.union([z.literal(''),photo])
+
 const doc=z.object({...common,...labels(info),issued:date,valid:optionalDate,start:optionalDate,end:optionalDate,description:long.optional(),notes:long.optional(),
  client:z.object({...labels(customer),notes:long.optional()}),items:z.array(line).max(100),details:fields,model:str,
- photos:z.array(z.object({caption:str,show:z.boolean(),data:photo})).max(6),logo,companySign:ink.optional(),
+ photos:z.array(z.object({caption:str,show:z.boolean(),data:photo.optional(),digest:z.string().regex(/^[0-9a-f]{64}$/).optional()})).max(Math.max(6,photoLimit)),
  count:num,discount:num,fee:num,kind,deposit:num,due:str.optional()})
-const preferences=z.object({...common,days:z.coerce.number().int().min(1).max(365),templates:z.array(z.object({name:str,terms:long})).max(20),
- models:z.array(z.object({name:str,fields:z.array(str).max(60)})).max(20)})
 const id=z.uuid(),fingerprint=z.string().regex(/^[a-f0-9]{64}$/)
 const change=z.object({id,revision:z.int().nonnegative()})
 const schemas={
  recovery:z.object({}),notify:z.object({id,token:fingerprint}),
  list:z.object({offset:z.int().min(0).max(1000000).default(0),archive:z.enum(['no','yes','all']).default('no'),term:str.optional(),sort:z.enum(['new','old','low','high']).optional(),customer:id.optional(),from:date.optional(),to:date.optional(),min:z.int().optional(),max:z.int().optional(),status:z.enum(['draft','pending','approved','refused','expired','cancelled']).optional()}),
- defaults:z.object({preferences,logo}),settings:z.object({}),get:z.object({id}),
+ get:z.object({id}),
  save:change.extend({doc,customer:id.nullable(),source:id.optional()}),
  issue:change,cancel:change,revoke:change,share:change,archive:change,
  read:z.object({}),approve:z.object({fingerprint,consent:z.literal(true),name:str.trim().min(3),strokes:ink}),
@@ -43,6 +41,14 @@ const schemas={
 const sha=v=>createHash('sha256').update(v).digest('hex')
 function pack(p){
  const d=p.doc
+ delete d.company.header
+ delete d.company.footer
+ if(d.simple){
+  d.title=d.items[0]?.name.trim()||''
+  d.terms=clauses
+  d.count='1';d.fee='';d.deposit='';delete d.method;delete d.due
+  for(const item of d.items){item.discount='';item.kind='R$'}
+ }
  d.valid=d.valid||null
  d.money=calculate(d)
  d.agreement=consent
@@ -51,16 +57,18 @@ function pack(p){
   p.files.push({data,slot})
   return sha(Buffer.from(data,'base64'))
  }
- if(d.logo)d.logoHash=store(d.logo,-1)
- delete d.logo
- d.photos=d.photos.map(({data,...meta},slot)=>({...meta,slot,digest:store(data,slot)}))
+
+ d.photos=d.photos.map(({data,digest,caption,show},slot)=>{
+  if(!data&&(!digest||!p.revision))throw Error('Reabra o orçamento e confira as fotos.')
+  return {caption,show,slot,digest:data?store(data,slot):digest}
+ })
 }
 function unpack(q){
  const clean=s=>s?.replace(/\s/g,'')||''
- if(q.preferences){q.preferences.logo=clean(q.logo);delete q.logo}
- if(!q.doc)return q
+
+ if(!q.doc||!q.files)return q
  const d=q.doc
- d.logo=clean(q.files[-1])
+
  d.valid=d.valid||''
  for(const x of d.photos)x.data=clean(q.files[x.slot])
  delete q.files
@@ -117,13 +125,17 @@ export async function handle(req,res,env,client){
    return unpack(data)
   }
   if(a==='issue'){
-   const q=await run('get',{id:p.id})
+   const q=await run('validate_issue',{id:p.id})
    if(q.error)return fail(...errors[q.error])
    if(q.revision!==p.revision)return fail(...errors.conflict)
    const d=q.doc
-   if(!q.customer||!d.company.name?.trim()||!d.client.name?.trim()||!d.title?.trim()||!d.terms.trim()||!d.items.length||
+   if(!d.company.name?.trim()||!d.client.name?.trim()||!d.terms.trim()||!d.items.length||
      d.items.some(x=>!x.name.trim()||!x.price||!x.unit.trim())||d.valid<d.issued||d.end&&d.start>d.end||calculate(d).total!==q.total)
-    return fail(422,'Confira empresa, cliente vinculado, título, datas, itens com preço e termos.')
+    return fail(422,'Confira empresa, nome do cliente, datas, itens com preço e termos.')
+  }
+  if(a==='save'&&p.doc.photos.length>photoLimit){
+   const old=await run('get',{id:p.source||p.id})
+   if(!old.doc||p.doc.photos.some(x=>!old.doc.photos.some(y=>y.digest===x.digest)))return fail(422,'Limite de '+photoLimit+' fotos.')
   }
   const result=await run(a,p)
   if(result.error){if(result.error==='rate')res.setHeader('Retry-After','60');return fail(...errors[result.error])}
@@ -139,6 +151,7 @@ export async function handle(req,res,env,client){
    if(mail.error||!mail.data?.id)return fail(502,'O provedor não confirmou o envio. Use o link.')
    return send(200,{accepted:true})
   }
+  if(a==='save')result.digests=p.doc.photos.map(x=>x.digest)
   send(200,{...result,token,canMail:a==='share'&&canMail})
  }catch(err){
   if(err instanceof SyntaxError||err instanceof z.ZodError)return fail(422,'Revise os dados, limites de texto, assinatura e fotos.')
