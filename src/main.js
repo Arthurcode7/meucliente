@@ -14,6 +14,7 @@ const media=matchMedia('(prefers-color-scheme: dark)')
 const authRoutes=['/entrar','/cadastro','/confirmar','/recuperar','/redefinir']
 const nav=[
  ['/app','Visão geral','layout-dashboard'],['/app/clientes','Clientes','users-round'],
+ ['/app/orcamentos','Orçamentos','file-text'],
  ['/app/atendimentos','Atendimentos','calendar-days'],['/app/configuracoes','Configurações','settings']
 ]
 const uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
@@ -111,7 +112,7 @@ function context() {
 function shell(ctx,path) {
  const links=nav.map(([href,label,name])=>{
   const active=href==='/app'?path===href:path.startsWith(href)
-  return `<a href="${href}" data-route class="app-nav-link ${active?'active':''}" ${active?'aria-current="page"':''}>${icon(name,19)}<span>${label}</span></a>`
+  return `<a href="${href}" aria-label="${label}" data-route class="app-nav-link ${active?'active':''}" ${active?'aria-current="page"':''}>${icon(name,19)}<span>${label}</span><span class="compact-nav" aria-hidden="true">${({'Visão geral':'Início',Orçamentos:'Orçamentos',Atendimentos:'Atend.',Configurações:'Ajustes'})[label]||label}</span></a>`
  }).join('')
  return `<div class="app-shell"><aside class="sidebar">${logo('/app')}<span class="sidebar-label">ESPAÇO DE TRABALHO</span><nav aria-label="Menu do CRM">${links}</nav><div class="sidebar-account"><span class="avatar">${e(initials(ctx.org.name))}</span><div><strong>${e(ctx.org.name)}</strong><small>${e(ctx.org.segment)}</small></div></div></aside><div class="app-body"><header class="app-topbar"><div class="mobile-brand">${logo('/app')}</div><span class="app-crumb">Meu espaço <span>/</span> ${nav.find(([href])=>href===path||href!=='/app'&&path.startsWith(href))?.[1]??'CRM'}</span><div class="actions">${themeButton()}<button type="button" class="icon-button logout" data-logout aria-label="Sair da conta" title="Sair da conta">${icon('log-out',19)}</button></div></header><main id="principal" class="app-content" tabindex="-1">${skeleton()}</main></div></div>`
 }
@@ -171,6 +172,7 @@ async function render(focus=false) {
     if(path==='/app/clientes'||path==='/app/clientes/novo'||customer) {
      customerPages??=await import('./pages/customers.js')
     } else if(path==='/app/atendimentos') page=await import('./pages/interactions.js')
+    else if(path==='/app/orcamentos') page=await import('./quotes/page.js')
     else if(path==='/app/configuracoes') page=await import('./pages/settings.js')
     moduleReady=true
     if(id!==renderId) return
@@ -187,6 +189,9 @@ async function render(focus=false) {
     } else if(path==='/app/atendimentos') {
      const result=await page.interactions(ctx)
      html=result.html;bind=()=>page.bindHistory(ctx,result.list)
+    } else if(path==='/app/orcamentos') {
+     const result=await page.quotes(ctx)
+     html=result.html;bind=result.bind
     } else if(path==='/app/configuracoes') {
      const result=await page.settings(ctx)
      html=result.html;bind=()=>page.bindSettings(ctx,result)
@@ -311,4 +316,7 @@ async function navigate(focus=false) {
   }
  })
 }
-await navigate()
+if(location.pathname.replace(/\/$/,'')==='/proposta'){
+ const {proposal}=await import('./quotes/view.js')
+ await proposal(root)
+}else await navigate()

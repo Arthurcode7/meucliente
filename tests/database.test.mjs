@@ -1,3 +1,5 @@
+import {handle} from '../api/quotes.js'
+import {fresh} from '../src/quotes/model.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -20,6 +22,7 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
  await db.exec(await readFile(pixMigration,'utf8'))
  await db.exec(await readFile(new URL('../supabase/migrations/20261212150000_segment_fields.sql',import.meta.url),'utf8'))
  await db.exec(await readFile(new URL('../supabase/migrations/20261212200000_confirm_segment_removal.sql',import.meta.url),'utf8'))
+ await db.exec(await readFile(new URL('../supabase/migrations/20261214000100_quotes.sql',import.meta.url),'utf8'))
  const sql=async(text,params=[]) => (await db.query(text,params)).rows
  const one=async(text,params=[]) => (await sql(text,params))[0]?.value
  async function act(user) {
@@ -112,6 +115,68 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   assert.deepEqual(await sql("update interactions set title='Outro' where id=$1 returning id",[interaction]),[])
   assert.deepEqual(await sql('delete from interactions where id=$1 returning id',[interaction]),[])
   assert.equal((await search(orgB)).length,1)
+ })
+ await t.test('Orçamentos | RLS, valor, revisão, recusa, revogação, validade e aprovação única',async()=>{
+  for(const who of [null,a,b]){
+   await act(who)
+   await assert.rejects(sql('select * from quotes'),denied)
+   await assert.rejects(sql("select quote_command('list',$1,$2,'{}')",[orgA,a]),denied)
+  }
+  await db.exec('reset role;set role service_role')
+  const client={auth:{getUser:async id=>({data:{user:{id}}})},rpc:async(_,{a,org,actor_id,p})=>{
+   try{return {data:await one('select quote_command($1,$2,$3,$4) as value',[a,org,actor_id,JSON.stringify(p)])}}
+   catch(error){if(error.code!=='23503')throw error;return {error}}
+  }}
+  async function call(action,p={},user=a,status=200){
+   let data
+   const res={setHeader(){},end(s){data=JSON.parse(s)}}
+   await handle({method:'POST',body:{a:action,org:orgA,...p},headers:{authorization:user?'Bearer '+user:'','content-type':'application/json'},socket:{remoteAddress:'local'}},res,{},client)
+   assert.equal(res.statusCode,status,action+' '+(data.error||''))
+   return data
+  }
+  const doc=fresh({org:{name:'Empresa'},session:{user:{}}})
+  Object.assign(doc,{title:'Exemplo',client:{name:'Contato'},money:{total:1}})
+  Object.assign(doc.items[0],{name:'Revisão',price:'50'})
+  const id=crypto.randomUUID(),base={id,doc,customer:customerA,revision:0}
+  await call('save',base,null,401)
+  await call('save',base,b,403)
+  await call('save',{...base,customer:customerB},a,422)
+  const draft=await call('save',base)
+  assert.equal(draft.revision,1)
+  await call('save',base,a,409)
+  await call('get',{id,org:orgB},b,410)
+  const q=await call('issue',{id,revision:1})
+  assert.equal(q.total,5000)
+  const first=await call('share',{id,revision:q.revision})
+  const read=token=>({token,fingerprint:q.fingerprint})
+  const pub=await call('read',read(first.token),null)
+  for(const key of ['customer','id','organization_id','revision','token_hash','events'])assert.ok(!(key in pub))
+  await call('revoke',{id,revision:first.revision})
+  await call('read',read(first.token),null,410)
+  const second=await call('share',{id,revision:4})
+  await db.exec('reset role')
+  await sql("update quotes set expires=now()-interval '1 day' where id=$1",[id])
+  await db.exec('set role service_role')
+  await call('read',read(second.token),null,410)
+  const share=await call('share',{id,revision:second.revision})
+  const signature={...read(share.token),name:'Pessoa Exemplo',consent:true,strokes:[[[0,0],[200,100],[200,210],[600,0]]]}
+  await call('approve',{...signature,consent:false},null,422)
+  await call('approve',{...signature,fingerprint:'a'.repeat(64)},null,409)
+  const approved=await call('approve',signature,null)
+  assert.equal(approved.decision.hash,q.fingerprint)
+  await call('approve',signature,null,409)
+  await call('save',{...base,revision:7},a,422)
+  const next=crypto.randomUUID()
+  assert.equal((await call('save',{...base,id:next,source:id})).version,2)
+  const issued=await call('issue',{id:next,revision:1})
+  const remote=await call('share',{id:next,revision:2})
+  assert.equal((await call('refuse',{token:remote.token,fingerprint:issued.fingerprint,reason:'Prazo'},null)).state,'refused')
+  assert.equal((await call('get',{id})).state,'approved')
+  assert.equal((await call('list',{customer:customerA})).count,2)
+  await db.exec('reset role')
+  await assert.rejects(sql('update quotes set total=100 where id=$1',[id]),/locked/)
+  await sql('update quote_limits set hits=35,started=now()')
+  await call('read',read(share.token),null,429)
  })
  await t.test('distingue colaborador, responsável e operações destrutivas',async()=>{
   await db.exec('reset role')

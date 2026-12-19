@@ -301,6 +301,11 @@ legend { padding:0 5px; font-size:.9rem;font-weight:720 }
 .sidebar nav { display:grid; gap:5px }
 .app-nav-link { display:flex; align-items:center; gap:10px; min-height:46px; border-radius:var(--control-radius); padding:10px 12px; color:var(--muted); font-size:var(--copy); font-weight:580 }
 .app-nav-link:hover,.app-nav-link.active { background:var(--soft); color:var(--primary-text) }
+.app-nav-link .compact-nav { display:none }
+@media (max-width:520px) {
+  .app-nav-link span:first-of-type { display:none }
+  .app-nav-link .compact-nav { display:block }
+}
 .app-nav-link.active { font-weight:690 }
 .sidebar-account { margin-top:auto; display:flex; align-items:center; gap:9px; border-top:1px solid var(--line); padding:13px 5px 0; overflow:hidden; }
 .sidebar-account strong,.sidebar-account small { display:block; overflow-wrap:anywhere; font-size:.82rem; line-height:1.3 }
@@ -446,8 +451,8 @@ dialog p { overflow-wrap:anywhere }
   .app-shell { display:block }
   .sidebar { position:fixed; z-index:5; inset:auto 0 0; height:auto; padding:6px 6px calc(6px + env(safe-area-inset-bottom)); border-right:0; border-top:1px solid var(--line) }
   .sidebar>.brand,.sidebar-account,.sidebar-label,.app-crumb { display:none }
-  .sidebar nav { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px }
-  .app-nav-link { justify-content:center }
+  .sidebar nav { grid-template-columns:repeat(5,minmax(0,1fr)); gap:2px }
+  .app-nav-link { justify-content:center; flex-direction:column; gap:3px; padding:5px 0 }
   .app-nav-link:focus-visible { outline-offset:-2px }
   .mobile-brand { display:block }
   .app-topbar { min-height:66px }
@@ -512,7 +517,7 @@ dialog p { overflow-wrap:anywhere }
   .filters select { padding-inline:6px }
   .editor .actions .button { width:100% }
   .app-nav-link { font-size:.75rem; letter-spacing:-.01em }
-  .sidebar nav { grid-template-columns:.86fr .8fr 1.16fr 1.18fr; gap:1px }
+  .sidebar nav { grid-template-columns:.84fr .96fr 1.34fr .92fr .94fr; gap:1px }
 }
 @media (max-width:430px) {
   .header-inner .brand { font-size:1.08rem; gap:5px }
@@ -544,6 +549,7 @@ dialog p { overflow-wrap:anywhere }
   .filters { grid-template-columns:minmax(0,1fr) }
   .header-inner:has(nav) .brand-icon { display:none }
   .app-nav-link { font-size:.7125rem }
+  .app-nav-link span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
   .hero-kicker { font-size:.75rem }
   .panel-heading { gap:4px }
   .settings-panel .button,.panel-actions .button { padding-inline:10px }

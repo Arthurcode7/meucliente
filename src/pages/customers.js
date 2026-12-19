@@ -135,10 +135,13 @@ export async function customerProfile(ctx,id) {
  <div class="profile-content"><h3>Tags</h3><div class="tags">${links.map(item=>item.tags?tagChip(item.tags):'').join('')||'—'}</div><h3>Observações</h3><p class="prewrap">${e(customer.notes||'—')}</p></div>
  ${visibleFields.length?`<div class="panel-heading"><h2>Campos personalizados</h2></div><dl class="details">${visibleFields.map(field=>`<div><dt>${e(field.name)}${field.active?'':' (inativo)'}</dt><dd class="prewrap">${e(field.type==='date'?formatDate(valuesById.get(field.id)):display(valuesById.get(field.id)))}</dd></div>`).join('')}</dl>`:''}
  <div class="panel-actions actions">${button(archived?'Restaurar':'Arquivar','button secondary',archived?'archive-restore':'archive','type="button" id="archive-customer"')}${button('Excluir','button danger-outline','trash-2','type="button" id="delete-customer"')}</div></section>
+ <section class="panel"><div class="panel-heading"><h2>Orçamentos</h2><div class="actions">${link('/app/orcamentos?customer='+id+'&archive=all','Ver histórico','button secondary')}${archived?'':link('/app/orcamentos?new=1&customer='+id,'Novo orçamento','button primary')}</div></div><div id="quote-history"></div></section>
  <section class="panel"><div class="panel-heading"><h2>Histórico de atendimentos</h2>${button('Registrar','button secondary','plus','type="button" data-new-interaction')}</div>${historyList(history.slice(0,pageSize))}
  ${page>1||history.length>pageSize?`<div class="pagination"><span>Página ${page}</span><div class="actions">${page>1?link(customerPath+'/'+id+'?historico='+(page-1),'Anterior','button secondary'):''}${history.length>pageSize?link(customerPath+'/'+id+'?historico='+(page+1),'Próxima','button secondary'):''}</div></div>`:''}</section></div>` }
 }
 export function bindCustomerProfile(ctx,{customer,history}) {
+ const box=document.querySelector('#quote-history')
+ import('../quotes/page.js').then(mod=>mod.historyFor(ctx,box,customer.id)).catch(()=>{box.textContent='Use Ver histórico para tentar novamente.'})
  bindHistory(ctx,history,customer)
  const {id,status}=customer
  document.querySelector('#archive-customer').onclick=async event=>{

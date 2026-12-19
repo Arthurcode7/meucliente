@@ -1,0 +1,168 @@
+import {createClient} from '@supabase/supabase-js'
+import {createHash,randomBytes} from 'node:crypto'
+import {z} from 'zod'
+import {business,customer,info,categories,payments,calculate,consent} from '../src/quotes/model.js'
+import {validInk} from '../src/quotes/ink.js'
+
+const str=z.string().max(500),long=z.string().max(12000),date=z.iso.date(),num=z.string().max(16)
+const optionalDate=z.union([date,z.literal('')]).optional()
+const labels=obj=>Object.fromEntries(Object.keys(obj).map(k=>[k,str.optional()]))
+const party=z.object(labels(business)),kind=z.enum(['%','R$'])
+const common={company:party,style:z.enum(['Clássico','Moderno','Minimalista']),color:z.string().regex(/^#[a-f0-9]{6}$/i),method:z.enum(payments),conditions:long,terms:long}
+const fields=z.array(z.object({label:str,value:long})).max(60)
+const line=z.object({name:str,description:long,qty:num,unit:str,category:z.enum(categories),price:num,kind,discount:num})
+const axis=z.int().min(0).max(1000)
+const ink=z.array(z.array(z.tuple([axis,axis])).min(1).max(5000)).max(150).refine(validInk)
+const photo=z.string().max(327680).base64().refine(s=>{
+ const b=Buffer.from(s,'base64')
+ if(b.length<12||b.length>245760||b.readUInt16BE(0)!==65496||b.readUInt16BE(b.length-2)!==65497)return false
+ for(let i=2;i+9<b.length&&b[i]===255;){
+  if([192,193,194].includes(b[i+1]))return b.readUInt16BE(i+5)<=1800&&b.readUInt16BE(i+7)<=1800
+  i+=2+b.readUInt16BE(i+2)
+ }
+ return false
+})
+const logo=z.union([z.literal(''),photo])
+const doc=z.object({...common,...labels(info),issued:date,valid:optionalDate,start:optionalDate,end:optionalDate,description:long.optional(),notes:long.optional(),
+ client:z.object({...labels(customer),notes:long.optional()}),items:z.array(line).max(100),details:fields,model:str,
+ photos:z.array(z.object({caption:str,show:z.boolean(),data:photo})).max(6),logo,companySign:ink.optional(),
+ count:num,discount:num,fee:num,kind,deposit:num,due:str.optional()})
+const preferences=z.object({...common,days:z.coerce.number().int().min(1).max(365),templates:z.array(z.object({name:str,terms:long})).max(20),
+ models:z.array(z.object({name:str,fields:z.array(str).max(60)})).max(20)})
+const id=z.uuid(),fingerprint=z.string().regex(/^[a-f0-9]{64}$/)
+const change=z.object({id,revision:z.int().nonnegative()})
+const schemas={
+ recovery:z.object({}),notify:z.object({id,token:fingerprint}),
+ list:z.object({offset:z.int().min(0).max(1000000).default(0),archive:z.enum(['no','yes','all']).default('no'),term:str.optional(),sort:z.enum(['new','old','low','high']).optional(),customer:id.optional(),from:date.optional(),to:date.optional(),min:z.int().optional(),max:z.int().optional(),status:z.enum(['draft','pending','approved','refused','expired','cancelled']).optional()}),
+ defaults:z.object({preferences,logo}),settings:z.object({}),get:z.object({id}),
+ save:change.extend({doc,customer:id.nullable(),source:id.optional()}),
+ issue:change,cancel:change,revoke:change,share:change,archive:change,
+ read:z.object({}),approve:z.object({fingerprint,consent:z.literal(true),name:str.trim().min(3),strokes:ink}),
+ refuse:z.object({fingerprint,reason:str.optional()})
+}
+const sha=v=>createHash('sha256').update(v).digest('hex')
+function pack(p){
+ const d=p.doc
+ d.valid=d.valid||null
+ d.money=calculate(d)
+ d.agreement=consent
+ p.files=[]
+ function store(data,slot){
+  p.files.push({data,slot})
+  return sha(Buffer.from(data,'base64'))
+ }
+ if(d.logo)d.logoHash=store(d.logo,-1)
+ delete d.logo
+ d.photos=d.photos.map(({data,...meta},slot)=>({...meta,slot,digest:store(data,slot)}))
+}
+function unpack(q){
+ const clean=s=>s?.replace(/\s/g,'')||''
+ if(q.preferences){q.preferences.logo=clean(q.logo);delete q.logo}
+ if(!q.doc)return q
+ const d=q.doc
+ d.logo=clean(q.files[-1])
+ d.valid=d.valid||''
+ for(const x of d.photos)x.data=clean(q.files[x.slot])
+ delete q.files
+ return q
+}
+const errors={
+ denied:[403,'Sem permissão para esta empresa.'],invalid:[422,'Confira os campos, a validade e a situação do orçamento.'],
+ rate:[429,'Muitas tentativas. Aguarde um minuto.'],gone:[410,'Orçamento ou link indisponível, revogado ou vencido.'],
+ conflict:[409,'Outra alteração foi registrada. Reabra o orçamento antes de continuar.']}
+export async function handle(req,res,env,client){
+ res.setHeader('Cache-Control','private, no-store')
+ function send(code,payload){res.statusCode=code;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(payload))}
+ const fail=(code,msg)=>send(code,{error:msg})
+ try{
+  if(req.method!=='POST')return fail(405,'Use POST.')
+  if(req.headers['content-type']?.split(';')[0]!=='application/json')return fail(415,'Use JSON.')
+  let body=req.body
+  if(body===undefined){
+   let size=0
+   const chunks=[]
+   for await(const chunk of req){size+=chunk.length;if(size>3500000)return fail(413,'Reduza os anexos.');chunks.push(chunk)}
+   body=JSON.parse(Buffer.concat(chunks).toString())
+  }
+  if(Buffer.byteLength(JSON.stringify(body))>3500000)return fail(413,'Reduza os anexos ou o texto.')
+  const a=body?.a
+  if(typeof a!=='string'||!Object.hasOwn(schemas,a))return fail(400,'Ação inválida.')
+  const admin=client||createClient(env.VITE_SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}})
+  const remote=['read','approve','refuse'].includes(a)
+  let org=null,actor_id=null,token
+  if(!remote){
+   const jwt=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
+   const user=jwt&&(await admin.auth.getUser(jwt)).data.user
+   if(!user)return fail(401,'Entre na conta novamente.')
+   org=id.parse(body.org);actor_id=user.id
+  }
+  const p=schemas[a].parse(body)
+  if(remote){
+   p.hash=sha(fingerprint.parse(body.token))
+   p.bucket=sha(req.headers['x-vercel-forwarded-for']||req.socket.remoteAddress||'unknown')
+  }
+  const canMail=Boolean(env.RESEND_API_KEY&&env.QUOTE_EMAIL_FROM&&/^https:\/\/[a-z0-9.-]+$/i.test(env.AUTH_EMAIL_APP_ORIGIN))
+  if(a==='notify'){
+   if(!canMail)return fail(503,'Envio por e-mail indisponível.')
+   token=p.token;p.hash=sha(token);delete p.token
+  }
+  if(a==='share'){token=randomBytes(32).toString('hex');p.hash=sha(token)}
+  if(a==='save'){
+   try{pack(p)}catch(err){return fail(422,err.message)}
+  }
+  const run=async(action,params)=>{
+   const {data,error}=await admin.rpc('quote_command',{a:action,org,actor_id,p:params})
+   if(error?.code==='23503')return {error:'invalid'}
+   if(error)throw Error('db')
+   return unpack(data)
+  }
+  if(a==='issue'){
+   const q=await run('get',{id:p.id})
+   if(q.error)return fail(...errors[q.error])
+   if(q.revision!==p.revision)return fail(...errors.conflict)
+   const d=q.doc
+   if(!q.customer||!d.company.name?.trim()||!d.client.name?.trim()||!d.title?.trim()||!d.terms.trim()||!d.items.length||
+     d.items.some(x=>!x.name.trim()||!x.price||!x.unit.trim())||d.valid<d.issued||d.end&&d.start>d.end||calculate(d).total!==q.total)
+    return fail(422,'Confira empresa, cliente vinculado, título, datas, itens com preço e termos.')
+  }
+  const result=await run(a,p)
+  if(result.error){if(result.error==='rate')res.setHeader('Retry-After','60');return fail(...errors[result.error])}
+  if(a==='notify'){
+   if(!z.email().safeParse(result.recipient).success)return fail(422,'O e-mail do cliente está inválido.')
+   const {Resend}=await import('resend')
+   const url=env.AUTH_EMAIL_APP_ORIGIN+'/proposta#'+token
+   const mail=await new Resend(env.RESEND_API_KEY).emails.send({
+    from:env.QUOTE_EMAIL_FROM,to:result.recipient,subject:'Orçamento '+result.number+' · MeuCliente',
+    text:'Consulte o seu orçamento em '+url+' . Este link é individual. Não o encaminhe.',
+    html:'<p>Olá! Seu orçamento '+result.number+' está disponível.</p><p><a href="'+url+'">Conferir orçamento</a></p><p>Este link é individual. Não o encaminhe.</p>'
+   },{idempotencyKey:'quote-'+p.hash})
+   if(mail.error||!mail.data?.id)return fail(502,'O provedor não confirmou o envio. Use o link.')
+   return send(200,{accepted:true})
+  }
+  send(200,{...result,token,canMail:a==='share'&&canMail})
+ }catch(err){
+  if(err instanceof SyntaxError||err instanceof z.ZodError)return fail(422,'Revise os dados, limites de texto, assinatura e fotos.')
+  fail(503,'Orçamentos indisponíveis. Confira a conexão e a configuração do servidor.')
+ }
+}
+export default async function quotes(req,res){
+ const {SUPABASE_SERVICE_ROLE_KEY,VITE_SUPABASE_URL}=process.env
+ if(SUPABASE_SERVICE_ROLE_KEY||!VITE_SUPABASE_URL)return handle(req,res,process.env)
+ res.setHeader('Cache-Control','private, no-store')
+ res.setHeader('Content-Type','application/json')
+ const fail=(status,error)=>{res.statusCode=status;res.end(JSON.stringify({error}))}
+ if(req.method!=='POST')return fail(405,'Use POST.')
+ if(req.headers['content-type']?.split(';')[0]!=='application/json')return fail(415,'Use JSON.')
+ try{
+  const target=new URL('/functions/v1/quotes',VITE_SUPABASE_URL)
+  if(target.protocol!=='https:'||!target.hostname.endsWith('.supabase.co'))throw Error()
+  const headers={'Content-Type':'application/json'}
+  if(req.headers.authorization)headers.Authorization=req.headers.authorization
+  const response=await fetch(target,{method:'POST',headers,redirect:'error',body:JSON.stringify(req.body),signal:AbortSignal.timeout(22000)})
+  if(response.status===429)res.setHeader('Retry-After','60')
+  const data=await response.json()
+  if(!response.ok&&!data.error)throw Error()
+  res.statusCode=response.status
+  res.end(JSON.stringify(data))
+ }catch{return fail(503,'Orçamentos indisponíveis. Tente novamente.')}
+}

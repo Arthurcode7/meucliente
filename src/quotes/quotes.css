@@ -1,0 +1,55 @@
+#quotes,.q-public { overflow-wrap:anywhere; min-width:0 }
+.q-public { width:min(800px,94%); margin:32px auto 90px }
+#quotes :is(section,aside,form,details).panel,.q-public .panel { padding:var(--inset) }
+#quotes .actions { flex-wrap:wrap; align-items:end }
+#quotes .actions label { flex:1 1 150px; min-width:0 }
+#quotes :is(label,input,select,button,.button,.panel),.q-public :is(label,input,.button){ min-width:0; max-width:100% }
+#quotes .button { white-space:normal; height:auto }
+#quotes small,.q-paper small { color:var(--muted); font-size:var(--caption) }
+.q-stats { display:grid; gap:10px; grid-template-columns:repeat(5,minmax(0,1fr)) }
+.q-stats .panel { padding:15px; display:grid; gap:6px; align-content:start }
+.q-stats strong { font:750 1.6rem 'Manrope Variable',sans-serif }
+.q-stats .panel:nth-child(3) strong { color:var(--success) }
+.q-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(110px,auto) 18px; align-items:center; gap:12px; padding:16px 4px; border-top:1px solid var(--line); transition:background-color .2s }
+.q-row:hover,.q-steps button:hover { background:var(--soft) }
+.q-row>span { display:grid; gap:5px; font-size:.9rem }
+.q-row>span+span { justify-items:end; text-align:right }
+.q-row strong { font-size:1rem }
+.q-box,.q-totals { border:1px solid var(--line); border-radius:14px; padding:14px }
+.q-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(245px,30%); gap:var(--gap); align-items:start }
+.q-side { position:sticky; top:88px }
+.q-totals>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; font-size:.88rem; padding:4px 0 }
+.q-totals dd { font-weight:650 }
+.q-totals .q-total { font-size:1.06rem; font-weight:750; color:var(--primary-text); margin:6px 0; border-block:1px solid var(--line); padding:10px 0 }
+.q-steps { display:flex; flex-wrap:wrap; gap:4px }
+.q-steps button { padding:10px; border-radius:10px; font-weight:650; font-size:.84rem; color:var(--muted) }
+.q-steps [aria-current=step],.q-steps [aria-current=step]:hover { color:white; background:var(--primary) }
+#quotes summary,.q-public summary { cursor:pointer; font-weight:650; color:var(--primary-text); padding-block:10px }
+#quotes textarea[name=terms] { min-height:320px }
+#q-work { scroll-margin-top:85px }
+.q-paper { line-height:1.6 }
+.q-paper h3 { color:var(--primary-text); margin-bottom:6px }
+.q-paper p { font-size:.93rem; white-space:pre-wrap }
+.q-line { border-top:1px solid var(--line); padding:10px 0 }
+.q-ink { width:100%; aspect-ratio:5/2; display:block; touch-action:none; cursor:crosshair; background:linear-gradient(#fff 79%,#c0c5dd 79%,#c0c5dd 80%,#fff 80%); border:1px solid var(--field-line); border-radius:10px }
+.q-paper img,#q-step img { object-fit:contain; max-height:340px; background:white; border-radius:10px }
+.q-paper section img,#q-step img[alt=Assinatura] { width:min(360px,100%) }
+img.q-logo,#q-step img.q-logo { max-width:135px; max-height:70px }
+#q-mobile-summary { display:none }
+@media(max-width:1050px){
+ #q-mobile-summary { display:block; position:sticky; z-index:2; top:0; padding:8px 12px; background:var(--soft); color:var(--primary-text); font-weight:700; border-radius:10px }
+ .q-grid { grid-template-columns:minmax(0,1fr) }
+ .q-side { position:static }
+ .q-stats { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@media(max-width:600px){
+ .q-stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+ .q-stats .panel:first-child { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between }
+ .q-steps { display:grid; grid-template-columns:repeat(3,1fr) }
+ .q-steps button { padding:10px 1px; font-size:.77rem }
+ .q-row { grid-template-columns:minmax(0,1fr) 18px }
+ .q-row svg { grid-column:2; grid-row:1 }
+ .q-row>span+span { justify-items:start; text-align:left }
+ #quotes #q-step .q-paper { border:0; box-shadow:none; padding:0 }
+ .q-box { padding:10px }
+}

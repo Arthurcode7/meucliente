@@ -1,3 +1,4 @@
+import quoteIcon from 'lucide-static/icons/file-text.svg?raw'
 import icon0 from 'lucide-static/icons/contact-round.svg?raw'
 import icon1 from 'lucide-static/icons/sun.svg?raw'
 import icon2 from 'lucide-static/icons/layout-dashboard.svg?raw'
@@ -41,6 +42,7 @@ export const shapes = {
   'sun': icon1,
   'layout-dashboard': icon2,
   'users-round': icon3,
+  'file-text': quoteIcon,
   'calendar-days': icon4,
   'settings': icon5,
   'lock-keyhole': icon6,
