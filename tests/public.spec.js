@@ -93,9 +93,8 @@ test('links legais abrem as páginas e o contato leva ao suporte',async({page})=
  await legal.getByRole('link',{name:'Termos de uso'}).click()
  await expect(page).toHaveURL(/\/termos$/)
  await expect(page.getByRole('heading',{name:'Termos de uso'})).toBeVisible()
- await legal.getByRole('link',{name:'Contato',exact:true}).click()
- await expect(page).toHaveURL(/\/termos#footer-support$/)
- await expect(page.getByRole('heading',{name:'Suporte',exact:true})).toBeFocused()
+ const email=await page.locator('.footer-email').innerText()
+ await expect(legal.getByRole('link',{name:'Contato',exact:true})).toHaveAttribute('href',`mailto:${email}`)
 })
 
 test('protege entrada direta no CRM ou informa configuração pendente',async({page})=>{

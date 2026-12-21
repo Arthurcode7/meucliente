@@ -29,7 +29,7 @@ export function siteFooter() {
       <ul class="footer-legal-list">
        <li>${link('/termos','Termos de uso','footer-legal-link','arrow-right')}</li>
        <li>${link('/privacidade','Política de Privacidade','footer-legal-link','arrow-right')}</li>
-       <li><a class="footer-legal-link" href="#footer-support">${icon('arrow-right',17)}Contato</a></li>
+       <li><a class="footer-legal-link" href="mailto:${supportEmail}">${icon('arrow-right',17)}Contato</a></li>
       </ul>
      </nav>
     </div>
