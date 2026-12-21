@@ -171,11 +171,14 @@ export default async function quotes(req,res){
  if(req.method!=='POST')return fail(405,'Use POST.')
  if(req.headers['content-type']?.split(';')[0]!=='application/json')return fail(415,'Use JSON.')
  try{
+  const payload=JSON.stringify(req.body)
+  if(!payload)return fail(400,'Use JSON.')
+  if(Buffer.byteLength(payload)>3500000)return fail(413,'Reduza os anexos ou o texto.')
   const target=new URL('/functions/v1/quotes',VITE_SUPABASE_URL)
   if(target.protocol!=='https:'||!target.hostname.endsWith('.supabase.co'))throw Error()
   const headers={'Content-Type':'application/json'}
   if(req.headers.authorization)headers.Authorization=req.headers.authorization
-  const response=await fetch(target,{method:'POST',headers,redirect:'error',body:JSON.stringify(req.body),signal:AbortSignal.timeout(22000)})
+  const response=await fetch(target,{method:'POST',headers,redirect:'error',body:payload,signal:AbortSignal.timeout(22000)})
   if(response.status===429)res.setHeader('Retry-After','60')
   const data=await response.json()
   if(!response.ok&&!data.error)throw Error()

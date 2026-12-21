@@ -58,22 +58,23 @@ async function printQuote(q){
   setTimeout(cleanup,60000)
  }catch{cleanup();throw Error('Não foi possível imprimir. Baixe o PDF e tente novamente.')}
 }
-let last
+const documentsByQuote=new WeakMap()
 async function fileFor(q){
  const key=q.id+'|'+q.number+'|'+q.revision+'|'+q.state+'|'+q.fingerprint
+ const last=documentsByQuote.get(q)
  if(last?.key===key)return last.file
  const {generate}=await import('./pdf.js')
  const name=(q.doc.client.name||'Cliente').trim().replace(/[^\p{L}\d]+/gu,'-').slice(0,60)
  const number=q.number?.split('-').at(-1)||'Previa'
  const file=new File([await generate(q)],'Orcamento-'+number+(q.version>1?'-v'+q.version:'')+'-'+name+'.pdf',{type:'application/pdf'})
- last={key,file}
+ documentsByQuote.set(q,{key,file})
  return file
 }
 function openFile(file,download){
  const url=URL.createObjectURL(file),link=document.createElement('a')
  link.href=url
  if(download)link.download=file.name
- else{link.target='_blank';link.rel='noopener'}
+ else{link.target='_blank';link.rel='noopener noreferrer'}
  link.click()
  setTimeout(()=>URL.revokeObjectURL(url),300000)
 }
