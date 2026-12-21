@@ -2,6 +2,7 @@
   --motion-ease: cubic-bezier(.2,.72,.27,1);
   --motion-arrive: cubic-bezier(.25,.32,.32,1);
   --motion-feedback: 180ms;
+  --button-motion: 270ms cubic-bezier(.32,.08,.24,1);
   --motion-reveal: 390ms;
   --motion-step: 45ms;
   --entry-travel: 12px;
@@ -59,7 +60,7 @@
   .skeleton { animation: fade-in 200ms var(--motion-ease) }
 
   :is(button,.button,.icon-button,.footer-contact) {
-    transition: transform var(--motion-feedback) var(--motion-ease);
+    transition: transform var(--button-motion);
   }
   :is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true]):active {
     transform: translateY(1px) scale(.987);
@@ -67,6 +68,9 @@
   .faq summary svg { transition: transform 200ms var(--motion-ease) }
 
   @media (hover:hover) and (pointer:fine) {
+    .button:not(:active,:disabled,[aria-disabled=true]):hover > svg {
+      transform: translateY(-1px);
+    }
     :is(.motion-card,.metric) { position: relative }
     :is(.motion-card,.metric)::before {
       content: "";
@@ -80,12 +84,12 @@
       transition: opacity 210ms var(--motion-ease);
     }
     :is(.motion-card,.metric):hover::before { opacity: 1 }
-    :is(.motion-card,.metric) .feature-icon,.hero-actions svg,.footer-contact-icon,
+    :is(.motion-card,.metric) .feature-icon,.button > svg,.footer-contact-icon,
     :is(.text-link,.app-nav-link,.icon-button,.footer-legal-link) svg {
-      transition: transform var(--motion-feedback) var(--motion-ease);
+      transition: transform var(--button-motion);
     }
     :is(.motion-card,.metric):hover .feature-icon { transform: translateY(-2px) scale(1.04) }
-    .hero-actions .primary:hover svg,.footer-legal-link:hover svg { transform: translateX(3px) }
+    .hero-actions .button.primary:not(:active):hover > svg,.footer-legal-link:hover svg { transform: translateX(3px) }
     .back a:hover svg { transform: translateX(-2px) }
     :is(.app-nav-link,.icon-button):hover svg,.footer-contact:hover .footer-contact-icon { transform: scale(1.08) }
     .motion-emphasis,.header-inner nav a { position: relative }

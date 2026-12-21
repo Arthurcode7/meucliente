@@ -303,3 +303,32 @@ test('falha de download oferece nova tentativa sem expor o endereço do módulo'
  await page.getByRole('button',{name:'Tentar novamente'}).click()
  await expect(page.getByRole('heading',{name:/Entre na sua conta|Configuração pendente/})).toBeVisible()
 })
+
+test('Hover suave com mouse, sem elevação por toque ou movimento reduzido',async({browser})=>{
+ for(const hasTouch of [false,true]){
+  const page=await browser.newPage({hasTouch,viewport:{width:hasTouch?360:1440,height:800}})
+  try{
+   await page.goto('http://127.0.0.1:4173/')
+   const button=page.locator('.hero-actions .primary')
+   await button.hover()
+   const style=()=>button.evaluate(el=>{
+    const s=getComputedStyle(el)
+    return [s.transitionProperty,s.transitionDuration,new DOMMatrix(s.transform).m42]
+   })
+   if(!hasTouch){
+    await expect.poll(style).toEqual(['transform','0.27s',0])
+    await expect.poll(()=>button.locator('svg').evaluate(s=>new DOMMatrix(getComputedStyle(s).transform).m41)).toBe(3)
+   }
+   else{
+    await expect(button).toBeVisible()
+    expect((await style())[2]).toBe(0)
+    await button.tap()
+    await expect(page).toHaveURL(/cadastro/)
+   }
+   if(!hasTouch){
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await expect.poll(style).toEqual(['none','0s',0])
+   }
+  }finally{await page.close()}
+ }
+})
