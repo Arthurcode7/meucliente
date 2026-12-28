@@ -112,33 +112,111 @@ export function documentView(q){
  ${r?`<section><h3>${states[q.state]} · ${when(r.time)}</h3>${r.consent?`<p>${e(d.agreement)}</p><img alt="Assinatura do cliente" src="${inkImage(r.strokes)}"><strong>${e(r.name)}</strong><p>Registro ${r.id}</p>`:`<p>${e(r.reason)}</p>`}</section>`:''}
  ${q.fingerprint?`<small>SHA-256 · ${e(q.fingerprint)}</small>`:''}</article>`
 }
+
+function decisionView(q,step){
+ const approval=step==='approve'
+ const title=!step?'Sua decisão':approval?'Confirmar aprovação':'Confirmar recusa'
+ const fields=approval?`
+  <p>Ao assinar, você aprova esta versão pelo valor acima. A empresa registrará seu nome, assinatura e horário do aceite.</p>
+  ${input('Nome completo do assinante','signer','',{autocomplete:'name',required:true,min:3})}
+  <label class="check"><input type="checkbox" name="consent" required>${e(q.doc.agreement)}</label>
+  ${padHTML}`:step?`
+  <p>Deseja recusar esta versão do orçamento? A empresa receberá sua decisão.</p>
+  ${area('Motivo opcional','reason','',500)}`:'<p>Confira os serviços e as condições antes de decidir. Não encaminhe este link.</p>'
+ return `<h2 tabindex="-1">${title}</h2>
+ <p>Versão ${q.version} · Total <strong class="q-decision-total">${brl(q.total)}</strong></p>
+ ${fields}
+ <div class="actions q-decision-actions">${step?
+  btn(step,approval?'Confirmar assinatura':'Confirmar recusa',true)+btn('back','Voltar'):
+  btn('choose-approve','Aprovar orçamento',true)+btn('choose-refuse','Recusar orçamento')}</div>`
+}
+
 export async function proposal(root){
  document.title='Orçamento · MeuCliente'
  const token=location.hash.slice(1)
- root.innerHTML='<main id="principal" class="q-public stack">'+skeleton()+'</main>'
+ const inPerson=new URLSearchParams(location.search).get('presencial')==='1'
+ const current=()=>location.hash.slice(1)===token
+ root.innerHTML='<main id="principal" class="q-public stack"></main>'
  const main=root.querySelector('main')
+ window.addEventListener('hashchange',()=>{
+  if(!current()){
+   main.replaceChildren()
+   location.reload()
+  }
+ })
+ function unavailable(status,submitting=false){
+  const gone=status===410
+  const title=gone?'Link indisponível':status===409?'Orçamento atualizado':status===429?'Aguarde um minuto':submitting?'Não foi possível confirmar sua decisão':'Não foi possível abrir o orçamento'
+  const message=gone?'O link é inválido, venceu ou foi revogado. Solicite um novo link à empresa.':
+   status===409?'Consulte a situação atual antes de continuar.':
+   status===429?'Houve muitas tentativas. Tente novamente em um minuto.':
+   submitting?'Confira sua conexão e consulte a situação antes de tentar novamente.':'Confira sua conexão e tente novamente.'
+  main.innerHTML=`<section class="panel stack q-unavailable" role="alert"><h1 tabindex="-1">${title}</h1>
+   <p>${message}</p>${gone?'':btn('retry',submitting?'Consultar situação':'Tentar novamente',true)}</section>`
+  main.querySelector('h1').focus()
+  listen(main,load)
+ }
+ async function load(){
+  if(!/^[a-f0-9]{64}$/.test(token))return unavailable(410)
+  main.innerHTML=skeleton()
+  try{
+   const q=await request('read',{token})
+   if(current())show(q)
+  }catch(err){if(current())unavailable(err.status)}
+ }
  function show(q){
-  main.innerHTML=`<h1>Orçamento</h1>${documentView(q)}<div class="actions">${pdfActions}</div>
-  ${q.state==='pending'?`<section class="panel stack"><h2>Assinatura eletrônica</h2>
-  <p>Seu nome, assinatura e horário serão registrados pela empresa para comprovar a decisão. Guarde sua cópia e não encaminhe este link.</p>
-  ${input('Nome completo do assinante','signer','',{autocomplete:'name'})}
-  <label class="check"><input type="checkbox" name="consent">${e(q.doc.agreement)}</label>
-  ${padHTML}<div>${btn('approve','Confirmar assinatura',true)}</div>
-  <details><summary>Recusar orçamento</summary>${area('Motivo opcional','reason','',500)}${btn('refuse','Confirmar recusa')}</details></section>`:''}`
-  let lines=[],busy=false
-  if(q.state==='pending')pad(main,v=>{lines=v;if(v.length)document.querySelector('#toast').classList.remove('shown')})
-  listen(main,async a=>{
-   if(['pdf','preview','print'].includes(a))return pdfAction(a,q)
-   if(busy)return
-   const name=main.querySelector('[name=signer]').value.trim(),consent=main.querySelector('[name=consent]').checked
-   if(a==='approve'&&(!consent||name.length<3||!validInk(lines)))throw Error('Informe seu nome, aceite os termos e assine na área indicada.')
-   if(a==='refuse'&&!confirm('Confirma a recusa deste orçamento?'))return
+  const decided=q.state==='approved'?'Orçamento aprovado com sucesso!':'Recusa registrada.'
+  main.innerHTML=`<h1>Orçamento</h1>
+   ${q.decision?`<section class="panel stack q-result" role="status" tabindex="-1">
+    <h2>${decided}</h2><p>A empresa já pode consultar sua decisão. Guarde uma cópia do documento.</p>
+    <small>Versão ${q.version} · ${when(q.decision.time)}</small></section>`:''}
+   ${documentView(q)}
+   ${q.state==='pending'?'<section class="panel stack q-decision"></section>':''}
+   <div class="actions">${pdfActions}</div>`
+  const box=main.querySelector('.q-decision')
+  let lines=[],busy=false,step=''
+  function choose(next,focus=true){
+   lines=[]
+   step=next
+   box.innerHTML=decisionView(q,step)
+   if(step==='approve')pad(box,v=>{
+    lines=v
+    if(v.length)document.querySelector('#toast').classList.remove('shown')
+   })
+   if(focus)box.querySelector('h2').focus()
+  }
+  if(box)choose(inPerson?'approve':'',false)
+  listen(main,async (a,b)=>{
+   if(busy||!current())return
+   if(['pdf','print'].includes(a))return pdfAction(a,q)
+   if(!box)return
+   if(a==='choose-approve')return choose('approve')
+   if(a==='choose-refuse')return choose('refuse')
+   if(a==='back')return choose('')
+   if(!step||a!==step)return
+   const payload={token,fingerprint:q.fingerprint}
+   if(a==='approve'){
+    const name=box.querySelector('[name=signer]').value.trim()
+    const consent=box.querySelector('[name=consent]').checked
+    if(!consent||name.length<3||!validInk(lines))throw Error('Informe seu nome, aceite os termos e assine na área indicada.')
+    Object.assign(payload,{name,consent,strokes:lines})
+   }else payload.reason=box.querySelector('[name=reason]').value.trim()
+   if(!navigator.onLine)throw Error('Sem conexão. Reconecte-se para confirmar sua decisão.')
    busy=true
+   box.inert=true
+   box.setAttribute('aria-busy','true')
+   b.textContent='Registrando…'
    try{
-    show(await request(a,{token,fingerprint:q.fingerprint,name,consent,strokes:lines,reason:main.querySelector('[name=reason]').value}))
-    toast('Decisão registrada. Baixe sua cópia.');window.scrollTo(0,0)
-   }finally{busy=false}
+    const result=await request(a,payload)
+    if(!current())return
+    show(result)
+    main.querySelector('.q-result')?.focus()
+    window.scrollTo(0,0)
+   }catch(err){
+    // Uma falha de transporte pode ocorrer depois da gravação. Só consultar, nunca reenviar.
+    if(current())unavailable(err.status,true)
+   }
   })
  }
- try{show(await request('read',{token}))}catch(err){main.textContent=err.message}
+ await load()
 }

@@ -243,6 +243,7 @@ root.addEventListener('click',async event=>{
  }
 })
 window.addEventListener('popstate',()=>{
+ if(location.pathname.replace(/\/$/,'')==='/proposta')return
  if(renderedLocation!==locationKey()) {
   document.querySelector('#dialog').close()
   navigate(true)

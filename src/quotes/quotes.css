@@ -1,5 +1,31 @@
 #quotes,.q-public { overflow-wrap:anywhere; min-width:0 }
 .q-public { width:min(800px,94%); margin:32px auto 90px }
+.q-public .button { min-height:44px; height:auto; white-space:normal }
+.q-public :is(.q-decision,.q-result,.q-unavailable) { line-height:1.55; gap:14px }
+.q-public :is(.q-decision h2,.q-result,.q-unavailable h1) { scroll-margin-block:24px }
+.q-public :is(.q-result,.q-decision) { border-top:3px solid var(--primary) }
+.q-public .q-result small { color:var(--muted) }
+.q-public .pill[data-status=refused] { --status-ink:var(--danger) }
+.q-public .q-decision-total {
+ display:inline-block; color:var(--primary-text); font-size:1.35rem;
+ font-variant-numeric:tabular-nums; vertical-align:baseline
+}
+.q-public .q-decision .check { align-items:start; gap:10px }
+.q-public .check input { flex:none; margin-top:3px }
+.q-public .q-decision-actions { border-top:1px solid var(--line); padding-top:16px }
+.q-public .q-unavailable { max-width:34rem; margin:8vh auto 0 }
+.q-public .q-unavailable h1 { font-size:clamp(1.35rem,4vw,1.8rem) }
+.q-public .q-unavailable button { justify-self:start }
+@media (max-width:540px) {
+ .q-public { margin-block:18px 48px }
+ .q-public :is(.q-decision-actions,.q-unavailable) .button,.q-public>.actions .button { width:100% }
+ .q-public .q-decision :is(input,textarea) { font-size:1rem }
+ .q-public .q-decision-total { display:block }
+ .q-public .q-paper .actions { align-items:start; flex-direction:column }
+}
+@media print {
+ .q-public :is(.q-decision,.q-result,.q-unavailable),.q-public>.actions { display:none }
+}
 #quotes :is(section,aside,form,details).panel,.q-public .panel { padding:var(--inset) }
 #quotes .actions { flex-wrap:wrap; align-items:end }
 #quotes .actions label { flex:1 1 150px; min-width:0 }
