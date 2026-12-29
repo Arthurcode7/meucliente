@@ -78,7 +78,7 @@ export function editor(ctx,q,secret){
   ${input('Nome do cliente','client.name',d.client.name,{required:true,max:500})}
   ${input('Telefone (opcional)','client.phone',d.client.phone,{type:'tel',max:40})}
   ${select('Segmento','model',segments.map(x=>[x,x]),d.model)}
-  <div class="actions">${q.customer?btn('unlink','Desvincular cliente'):btn('new','Cadastrar no CRM',false,'user-round-plus')}</div></div>
+  <div class="actions">${q.customer?btn('unlink','Desvincular cliente'):ctx.crm?btn('new','Cadastrar no CRM',false,'user-round-plus'):''}</div></div>
   <div id="q-extra">${optional(d)}</div>`,btn('lookup','Buscar cliente',false,'users-round'))+
   section(2,'Serviços e valores',`<div id="q-items">${d.items.map(service).join('')}</div>
   <div>${btn('add','Adicionar serviço',false,'plus')}</div>
@@ -94,7 +94,7 @@ export function editor(ctx,q,secret){
   section(5,'Assinatura e finalização',`<p>Salve sem assinatura ou apresente ao cliente para leitura e assinatura.</p>
   <details ${!d.company.name?'open':''}><summary>Emitente · ${e(d.company.name||'Completar nome')}</summary>${input('Profissional ou estabelecimento','company.name',d.company.name,{max:500})}<small>Emissão em ${formatDate(d.issued)}</small></details>
   <div class="actions">${btn('issue','Salvar orçamento',true,'check')}${documents}</div>
-  <div class="actions">${btn('local','Assinar presencialmente',false,'pen-line')}${btn('draft','Gerenciar rascunho')}</div>`)
+  <div class="actions">${ctx.links?btn('local','Assinar presencialmente',false,'pen-line'):''}${btn('draft','Gerenciar rascunho')}</div>`)
   amount()
  }
  function mark(){

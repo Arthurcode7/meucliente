@@ -1,3 +1,4 @@
+import {joinForm,bindJoin} from './team.js'
 import { logo,themeButton,link,button,input,area,select,formError,bindForm,toast,icon } from '../components/ui.js'
 import { escape as e,segments,suggestions,types,phone } from '../utils/data.js'
 import { supabase,rows,rpc } from '../services/supabase.js'
@@ -116,13 +117,14 @@ export function bindAuth(path,ctx) {
 }
 export function onboarding(session) {
  const meta=session.user.user_metadata ?? {}
- return authShell('Configure sua empresa','Você pode ajustar os campos sugeridos agora ou nas configurações.',`<form id="onboard" class="stack">
+ return authShell('Configure sua empresa','Você pode ajustar os campos sugeridos agora ou nas configurações.',`${joinForm()}<form id="onboard" class="stack">
  ${input('Nome da empresa','name',meta.company,{required:true})}${input('Nome do responsável','responsible',meta.responsible,{required:true})}
  ${select('Segmento','segment',segments.map(value=>[value,value]))}${input('Telefone comercial (opcional)','phone','',{type:'tel',max:40,placeholder:'+55 11 90000-0000'})}
  <fieldset><legend>Campos sugeridos</legend><div class="stack" id="suggestions"></div></fieldset>
  ${formError}${button('Concluir configuração','button primary','','type="submit"')}</form><div class="auth-bottom"><button type="button" data-logout class="text-link">Sair da conta</button></div>`)
 }
 export function bindOnboarding(ctx) {
+ bindJoin(ctx)
  const form=document.querySelector('#onboard')
  const segment=form.elements.segment
  const container=form.querySelector('#suggestions')

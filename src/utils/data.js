@@ -8,8 +8,6 @@ export const suggestions = {
 }
 export const types = { text:'Texto curto',long:'Texto longo',number:'Número',date:'Data',select:'Seleção de opções',boolean:'Sim ou não' }
 export const statuses = { pending:'Pendente', progress:'Em andamento', done:'Concluído', cancelled:'Cancelado' }
-export const planPriceCents = 990
-export const plan = { name:'Básico', price:'R$ '+(planPriceCents / 100).toFixed(2).replace('.', ','), defaultCustomerLimit:300 }
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 export const initials = name => name.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toUpperCase()
 export function localDate(date = new Date()) {

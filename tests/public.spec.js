@@ -331,3 +331,32 @@ test('Hover suave com mouse, sem elevação por toque ou movimento reduzido',asy
   }finally{await page.close()}
  }
 })
+
+test('preços e limites mensais da comparação correspondem aos três cards',async({page})=>{
+ await page.goto('/')
+ const pricing=page.locator('#precos')
+ await expect(pricing.locator('.price-card')).toHaveCount(3)
+ await pricing.getByText('Comparar os planos').click()
+ const table=pricing.getByRole('table')
+ await expect(table.getByRole('row').first()).toContainText('IndividualProfissionalEmpresarial')
+ await expect(table.getByRole('row').nth(1).locator('td')).toHaveText(['1','3','5'])
+ await expect(table.getByRole('row').nth(2).locator('td')).toHaveText(['300','750','1.500'])
+ for(const width of [320,360,768,840,1440]){
+  await page.setViewportSize({width,height:800})
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+ }
+})
+for(const [name,id,price,clients] of [['Individual','individual','9,90','300'],['Profissional','professional','14,90','750'],['Empresarial','business','19,90','1.500']]){
+ test('seleciona '+name+' sem iniciar cobrança',async({page})=>{
+  let payments=0
+  page.on('request',r=>{if(r.url().includes('/pagamentos/'))payments++})
+  await page.goto('/')
+  const card=page.locator('#precos article').filter({has:page.getByRole('heading',{name,exact:true})})
+  await expect(card.locator('.price')).toHaveText('R$ '+price+'/mês')
+  await expect(card).toContainText(clients+' clientes ativos')
+  await card.getByRole('link',{name:'Escolher '+name}).click()
+  await expect(page).toHaveURL('/cadastro?plano='+id)
+  expect(await page.evaluate(()=>sessionStorage.getItem('meucliente.plan'))).toBe(id)
+  expect(payments).toBe(0)
+ })
+}

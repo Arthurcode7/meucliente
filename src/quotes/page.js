@@ -41,12 +41,12 @@ export function assign(q,c){
 async function index(ctx){
  const f=Object.fromEntries(ctx.query)
  const offset=Math.max(0,Number(f.offset)||0),term=history.state?.quoteSearch||''
- const [data,local]=await Promise.all([api(ctx,'list',{offset,term,status:f.status||undefined,archive:f.archive||'no',customer:f.customer||undefined}),owner(ctx)?pending(ctx):[]])
- return wrap(heading('Orçamentos','',owner(ctx)?link(path+'?new=1'+(f.customer?'&customer='+encodeURIComponent(f.customer):''),'Novo orçamento','button primary','plus'):'')+
+ const [data,local]=await Promise.all([api(ctx,'list',{offset,term,status:f.status||undefined,archive:f.archive||'no',customer:f.customer||undefined}),ctx.quotes?pending(ctx):[]])
+ return wrap(heading('Orçamentos','',ctx.quotes?link(path+'?new=1'+(f.customer?'&customer='+encodeURIComponent(f.customer):''),'Novo orçamento','button primary','plus'):'')+
  local.map(id=>link(path+'?resume='+encodeURIComponent(id),'Recuperar alterações locais · '+e(id.slice(0,8)),'button secondary')).join('')+
  `<form id="q-search" class="actions">
  ${input('Buscar','term',term,{placeholder:'Cliente, serviço ou número'})}
- ${select('Situação','status',[['','Todas'],...Object.entries(states).filter(([k])=>owner(ctx)||k!=='draft')],f.status)}
+ ${select('Situação','status',[['','Todas'],...Object.entries(states).filter(([k])=>owner(ctx)||ctx.quotes||k!=='draft')],f.status)}
  <button type="submit" class="button primary">Pesquisar</button></form>
  <section class="panel"><div class="panel-heading"><h2>Histórico · ${data.count}</h2>
  ${f.customer?link(path,'Todos os clientes','text-link'):link(path+(f.archive?'':'?archive=yes'),f.archive?'Voltar aos ativos':'Arquivados','text-link')}</div>
@@ -100,14 +100,14 @@ export function share(ctx,q,presencial=false){
 }
 function detail(ctx,q){
  const active=!q.archived
- const canShare=active&&['pending','approved'].includes(q.state)
+ const canShare=active&&ctx.links&&['pending','approved'].includes(q.state)
  const hasLink=canShare&&q.expires&&Date.parse(q.expires)>Date.now()
- const controls=`${active&&q.state==='pending'?btn('local','Assinar presencialmente',true,'pen-line'):''}
+ const controls=`${canShare&&q.state==='pending'?btn('local','Assinar presencialmente',true,'pen-line'):''}
  ${documents}
  ${canShare?btn('share',hasLink?'Gerar novo link':q.state==='pending'?'Gerar link de aprovação':'Link do cliente',false,'share-2') :''}
  ${q.state==='pending'?btn('refresh','Atualizar situação',false):''}
- ${q.expires?btn('revoke','Revogar link'):''}
- ${q.staff?'':`
+ ${q.expires&&(owner(ctx)||ctx.links)?btn('revoke','Revogar link'):''}
+ ${!owner(ctx)||!ctx.writable?(q.state==='draft'&&ctx.quotes?link(url(q.id),'Editar rascunho','button secondary'):''):`
  <details><summary>Mais ações</summary><div class="actions">
  ${q.state==='draft'&&active?link(url(q.id),'Editar rascunho','button secondary'):''}
  ${btn('copy','Duplicar')}
@@ -140,14 +140,11 @@ function detail(ctx,q){
 }
 export async function quotes(ctx){
  const f=Object.fromEntries(ctx.query)
- if(!owner(ctx)){
-  const member=await rows(scoped('organization_members',ctx.org.id,'can_share_quotes').eq('user_id',ctx.session.user.id).maybeSingle())
-  if(!member?.can_share_quotes)return wrap('<p class="panel">A gestão de orçamentos está disponível para o responsável da empresa.</p>')
-  if(!f.id)return index(ctx)
- }
+ if(!owner(ctx)&&!ctx.quotes&&!ctx.links)return wrap('<p class="panel">Peça acesso aos orçamentos ao responsável da empresa.</p>')
+ if(!ctx.quotes&&!f.id)return index(ctx)
  if(!f.id&&!f.new&&!f.resume)return index(ctx)
  let q=f.id?await api(ctx,'get',{id:f.id}):null
- if(q&&(q.state!=='draft'||q.archived||f.view))return detail(ctx,q)
+ if(q&&(!ctx.quotes||q.state!=='draft'||q.archived||f.view))return detail(ctx,q)
  const {editor}=await import('./editor.js')
  const secret=await recoveryKey(ctx)
  const cached=await restore(ctx,f.resume||q?.id,secret)

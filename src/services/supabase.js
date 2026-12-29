@@ -28,7 +28,7 @@ const messages = {
 export async function result(request) {
   const {data,error,count} = await request
   if (error) {
-    const allowed = /^(Limite de clientes ativos atingido|Preencha o campo obrigatório .+|Valor inválido para .+|Cliente indisponível|(?:Cliente alterado|Campos alterados)\. Reabra o formulário para continuar\.)$/
+    const allowed = /^(Ative ou renove seu plano\.|Convite inválido ou expirado\.|Esta conta já participa de uma empresa\.|Já existe um vínculo ou convite para este e-mail\.|Limite de usuários atingido\.|A delegação de links exige o plano Empresarial\.|Limite de clientes ativos atingido|Preencha o campo obrigatório .+|Valor inválido para .+|Cliente indisponível|(?:Cliente alterado|Campos alterados)\. Reabra o formulário para continuar\.)$/
     throw new Error(messages[error.code] ?? (allowed.test(error.message)?error.message:'Não foi possível concluir a operação. Tente novamente.'))
   }
   return {data,count}
@@ -38,9 +38,16 @@ export const table = name => supabase.from(name)
 export const scoped = (name,org,columns='*') => table(name).select(columns).eq('organization_id',org)
 export const rpc = (name,params) => rows(supabase.rpc(name,params))
 export async function account(user) {
+  if(!await rpc('register_session',{})){
+    await supabase.auth.signOut({scope:'local'})
+    throw Error('Sessão encerrada. Entre novamente para autorizar este dispositivo.')
+  }
   const [organizations, profile] = await Promise.all([
     rows(table('organizations').select().order('created_at').limit(1)),
     rows(table('profiles').select().eq('id',user.id).maybeSingle())
   ])
-  return { org:organizations[0] ?? null, profile }
+  const org=organizations[0]??null
+  if(!org)return {org,profile,suspended:await rpc('team_suspended',{})}
+  const rights=await rpc('workspace_rights',{org:org.id})
+  return {org,profile,...rights}
 }

@@ -7,8 +7,7 @@ const origin='http://127.0.0.1:4173'
 const inbox='http://127.0.0.1:54324/api/v1/'
 const api=origin+'/api/quotes'
 
-async function signup(page,request){
- const email='qa-'+randomUUID()+'@example.test'
+async function signup(page,request,email='qa-'+randomUUID()+'@example.test',token){
  const password='Teste!'+randomUUID()
  const click=name=>page.getByRole('button',{name,exact:true}).click()
  await page.goto('/cadastro')
@@ -29,6 +28,13 @@ async function signup(page,request){
   return Boolean(url)
  },{timeout:20000}).toBe(true)
  await page.goto(url)
+ if(token){
+  await page.locator("#team-join summary").click()
+  await page.locator("#team-join input[name=token]").fill(token)
+  await click("Entrar na equipe")
+  await expect(page.locator(".metrics")).toBeVisible()
+  return
+ }
  await page.getByRole('combobox',{name:'Segmento',exact:true}).selectOption('Oficina mecânica')
  await click('Concluir configuração')
  await expect(page.locator('.metrics')).toBeVisible()
@@ -88,4 +94,41 @@ test('Orçamentos | somente uma decisão concorrente e invalidação da versão 
   await page.getByRole('button',{name:'Confirmar exclusão',exact:true}).click()
   await expect(page).toHaveURL('/')
  }
+})
+
+test('Equipe | vagas concorrentes, ingresso e remoção',async({browser,page,request,baseURL})=>{
+ test.skip(process.env.MEUCLIENTE_TEST_SUPABASE!=='1'||process.env.VITE_SUPABASE_URL!==auth||baseURL!==origin,'Somente QA local')
+ test.setTimeout(60000)
+ const rpc=auth+'/rest/v1/rpc/team_command'
+ const staff=await browser.newPage({baseURL})
+ try{
+  for(const tab of [page,staff])await tab.route('**/*',route=>[auth,origin].includes(new URL(route.request().url()).origin)?route.continue():route.abort())
+  await signup(page,request,'qa-team-'+randomUUID()+'@example.test')
+  const start=page.waitForRequest(r=>r.url()===rpc&&r.method()==='POST')
+  await page.goto('/app/configuracoes')
+  const req=await start
+  const {authorization,apikey}=req.headers()
+  const {org}=req.postDataJSON().payload
+  const call=(action,payload={})=>request.post(rpc,{headers:{apikey,authorization},data:{action,payload:{org,...payload}}})
+  await expect(page.locator('#team-settings')).toContainText('1 de 3 vagas')
+  const answers=await Promise.all(Array.from({length:6},async()=>{
+   const email='qa-staff-'+randomUUID()+'@example.test'
+   const res=await call('invite',{email,crm:true,quotes:true})
+   return {email,ok:res.ok(),status:res.status(),...await res.json()}
+  }))
+  expect(answers.filter(a=>a.ok).length).toBe(2)
+  expect(answers.filter(a=>a.status===400&&a.message.includes('Limite')).length).toBe(4)
+  const winner=answers.find(a=>a.ok)
+  const join=staff.waitForRequest(r=>r.url()===rpc&&r.method()==='POST')
+  await signup(staff,request,winner.email,winner.token)
+  const headers={apikey,authorization:(await join).headers().authorization}
+  const list=await (await call('list')).json()
+  expect(list.used).toBe(3)
+  const members=()=>request.get(auth+'/rest/v1/organizations?id=eq.'+org+'&select=id',{headers}).then(r=>r.json())
+  expect(await members()).toEqual([{id:org}])
+  expect((await call('remove',{id:list.members.find(m=>m.role==='member').id})).ok()).toBe(true)
+  expect(await members()).toEqual([])
+  await page.reload()
+  await expect(page.locator('#team-settings')).toContainText('2 de 3 vagas')
+ }finally{await staff.close()}
 })
