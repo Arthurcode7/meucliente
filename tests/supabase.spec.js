@@ -177,7 +177,12 @@ async function newCustomer(page,name) {
 }
 
 test.describe('Regressões do painel',()=>{
- test.beforeEach(async({page,request})=>{
+ const quotaTitle='Limite de 300 ativos em conta local descartável'
+ test.beforeEach(async({page,request},info)=>{
+  if(info.title===quotaTitle){
+   test.skip(process.env.TEST_ACCOUNT!=='true'||process.env.ENV!=='staging'||process.env.VITE_SUPABASE_URL!=='http://127.0.0.1:54321','Somente QA local')
+   await page.route('**/*',route=>['http://127.0.0.1:4173','http://127.0.0.1:54321'].includes(new URL(route.request().url()).origin)?route.continue():route.abort())
+  }
   const address='qa-'+randomUUID()+'@example.test'
   test.info().annotations.push({type:'qa',description:address})
   await page.setViewportSize({width:360,height:800})
@@ -202,6 +207,125 @@ test.describe('Regressões do painel',()=>{
   await page.getByLabel('Digite EXCLUIR para confirmar').fill('EXCLUIR')
   await cta(page,'Confirmar exclusão')
   await expect(page).toHaveURL('/')
+ })
+
+ test(quotaTitle,async({page,request},info)=>{
+  test.setTimeout(600000)
+  expect(process.env.VITE_SUPABASE_URL).toBe('http://127.0.0.1:54321')
+  const root='http://127.0.0.1:54321/rest/v1/'
+  await expect(page.locator('.metric strong').first()).toHaveText('0')
+  const failures=[]
+  page.on('pageerror',err=>failures.push(err.name))
+  page.on('response',r=>{if(r.status()>=500)failures.push(r.status())})
+  const name=i=>'qa_load_300_'+String(i).padStart(3,'0')
+  const times=[]
+  const limit='Limite de clientes ativos atingido'
+  const first=page.waitForRequest(r=>r.url()===root+'rpc/save_customer')
+  await page.locator('a[href="/app/clientes/novo"]').first().click()
+  const input=page.locator('#customer-editor [name=name]')
+  const submit=async i=>{
+   await input.fill(name(i))
+   await page.locator('#customer-editor [type=submit]').dispatchEvent('click')
+  }
+  for(let i=1;i<=300;i++){
+   const start=Date.now()
+   await submit(i)
+   await page.locator('#archive-customer').waitFor()
+   times.push(Date.now()-start)
+   if(i%50===0)console.log('UI',i,'último ms',times.at(-1))
+   await page.evaluate(()=>history.back())
+   await input.waitFor()
+  }
+  const req=await first
+  const {authorization,apikey}=req.headers()
+  const headers={authorization,apikey}
+  const sample=req.postDataJSON()
+  const org=sample.p_org
+  console.log('Empresa',org,'p95 ms',times.sort((a,b)=>a-b)[284])
+  await submit(301)
+  await expect(page.getByText(limit,{exact:true})).toBeVisible()
+  await page.screenshot({path:info.outputPath('limite.png'),fullPage:true})
+  const path='customers?organization_id=eq.'+org
+  const list=async(active,archived)=>{
+   const response=await request.get(root+path+'&select=id,status,name,updated_at&order=name',{headers})
+   expect(response.ok()).toBeTruthy()
+   const rows=await response.json()
+   expect(rows.filter(x=>x.status==='active')).toHaveLength(active)
+   expect(rows).toHaveLength(active+archived)
+   expect(new Set(rows.map(x=>x.name)).size).toBe(rows.length)
+   console.log('API',active,archived)
+   return rows
+  }
+  const create=(i,edit={})=>request.post(root+'rpc/save_customer',{headers,data:{...sample,p_name:name(i),...edit}})
+  const update=(ids,status)=>request.patch(root+path+'&id=in.('+ids.join(',')+')',{headers,data:{status}})
+  async function blocked(r){
+   expect(r.status()).toBe(400)
+   expect(await r.json()).toMatchObject({code:'P0001',message:limit})
+  }
+  const [one,two]=await list(300,0)
+  for(const i of [301,302,350,1])await blocked(await create(i))
+  const batch=await request.post(root+'customers',{headers,data:Array.from({length:301},(_,i)=>({organization_id:org,name:name(500+i)}))})
+  console.log('Lote direto',batch.status())
+  expect(batch.status()).toBe(403)
+  expect((await create(1,{p_id:one.id,p_updated_at:one.updated_at,p_notes:'QA'})).ok()).toBeTruthy()
+  expect((await update([one.id,two.id],'archived')).ok()).toBeTruthy()
+  await list(298,2)
+  expect((await create(303)).ok()).toBeTruthy()
+  await blocked(await update([one.id,two.id],'active'))
+  await list(299,2)
+  const race=async (base,n)=>{
+   const start=Date.now()
+   const results=await Promise.all(Array.from({length:20},(_,i)=>create(base+i)))
+   console.log('Concorrência ms',Date.now()-start,results.map(r=>r.status()).join(','))
+   expect(results.filter(r=>r.ok())).toHaveLength(n)
+   for(const r of results)if(!r.ok())await blocked(r)
+   await list(300,2)
+  }
+  await race(400,1)
+  await race(450,0)
+  await blocked(await update([one.id],'active'))
+  await page.goto('/app/clientes/'+one.id)
+  await page.locator('#archive-customer').click()
+  await expect(page.getByText(limit,{exact:true})).toBeVisible()
+  await page.goto('/app/clientes')
+  const names=new Set()
+  for(let i=1;i<=15;i++){
+   await expect(page.locator('.pagination span')).toHaveText('Página '+i)
+   await expect(page.locator('.customer-row [data-status="active"]')).toHaveCount(20)
+   for(const n of await page.locator('.customer-row .customer-ref span:last-child').allTextContents())names.add(n)
+   if(i<15)await page.getByRole('link',{name:'Próxima'}).click()
+  }
+  expect(names.size).toBe(300)
+  await page.locator('[name=status]').selectOption('archived')
+  await cta(page,'Buscar')
+  await expect(page.locator('.customer-row [data-status="archived"]')).toHaveCount(2)
+  await page.goto('/app')
+  await expect(page.locator('.metric strong').first()).toHaveText('302')
+  await list(300,2)
+  await page.screenshot({path:info.outputPath('total.png')})
+  // Somente a organização criada pelo beforeEach local. Preserva os arquivados.
+  const archive=await request.patch(root+path+'&status=eq.active',{headers,data:{status:'archived'}})
+  expect(archive.ok()).toBeTruthy()
+  await list(0,302)
+  const latency=[]
+  for(let i=1;i<=300;i++){
+   const start=Date.now()
+   const response=await create(1000+i)
+   latency.push(Date.now()-start)
+   expect(response.status()).toBe(200)
+   if(i%100===0)await list(i,302)
+  }
+  console.log('API p95 ms',latency.sort((a,b)=>a-b)[284])
+  await blocked(await create(1301))
+  await page.goto('/app/clientes')
+  await page.locator('#customer-filters [name=q]').fill(name(1300))
+  await cta(page,'Buscar')
+  await expect(page.locator('.customer-row')).toHaveCount(1)
+  await expect(page.locator('.customer-row')).toContainText(name(1300))
+  await list(300,302)
+  expect(failures).toEqual([])
+  await info.attach('tempos',{body:JSON.stringify(times),contentType:'application/json'})
+
  })
 
  test('Orçamentos | cadastro, autosave, foto, versão, link e PDF assinado',async({page,browser},testInfo)=>{
