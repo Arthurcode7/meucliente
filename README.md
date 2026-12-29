@@ -1,6 +1,6 @@
 # MeuCliente
 
-CRM em português brasileiro para pequenos negócios. O MeuCliente reúne cadastro de clientes, campos personalizados, tags, atendimentos e exportação em CSV. O plano Básico tem preço previsto de R$ 9,90/mês e limite inicial de 300 clientes ativos por empresa. A cobrança ainda não está disponível.
+CRM em português brasileiro para pequenos negócios. [Planos mensais](docs/planos.md) Individual (R$ 9,90), Profissional (R$ 14,90) e Empresarial (R$ 19,90). Consulte as [condições de publicação](docs/publicacao-2.md) antes de ativar a cobrança.
 
 ## Instalação como aplicativo
 
@@ -98,9 +98,11 @@ MEUCLIENTE_TEST_SUPABASE=1 npm run test:e2e
 
 Esse cenário usa exclusivamente a API local em `127.0.0.1:54321`, gera um endereço fictício e acessa o Mailpit em `127.0.0.1:54324`. Se a máquina já tem Chromium, é possível definir `MEUCLIENTE_CHROMIUM=/caminho/para/chromium` para usar essa instalação.
 
-### Resultado da validação desta entrega
+### Testes da versão 2.0
 
-O lint, o build, seis testes unitários, sete cenários SQL e seis testes de navegador passaram. Os testes públicos cobriram larguras de 320, 390, 768 e 1440 px, navegação por teclado, persistência do tema e a proteção da entrada no CRM. O cenário que usa Auth, PostgREST e Mailpit ficou pendente porque o daemon Docker do ambiente esgotou o espaço ao instalar a imagem PostgreSQL do Supabase.
+O cadastro de novas empresas começa inativo. Para a suíte completa, utilize exclusivamente um PostgreSQL descartável chamado `qa_v2` com Auth local. Depois das migrações aplique `supabase/tests/local-plans.sql` somente nesse banco. Essa fixture habilita empresas fictícias e nunca deve ser publicada. O fluxo de orçamentos exige também o backend local configurado conforme [orçamentos](docs/orcamentos.md).
+
+Para incluir o cenário de 300 clientes use `ENV=staging TEST_ACCOUNT=true MEUCLIENTE_TEST_SUPABASE=1 npm run test:e2e`. Para testar capacidade sem serviços externos use `node tests/capacity.mjs`. Veja [resultados e pendências](docs/entrega-2.md).
 
 ## Preparação para Vercel
 

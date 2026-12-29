@@ -1,24 +1,17 @@
-# Como receber pelas assinaturas do MeuCliente
+# Recebimento de mensalidades
 
-A landing apresenta R$ 9,90 mensais como preço previsto. A cobrança ainda não está disponível. Quando a cobrança for ativada, o cliente pagará via Pix. O provedor descontará as tarifas aplicáveis e disponibilizará o saldo para repasse à conta bancária cadastrada. Prazo de repasse, descontos, estornos e contestações dependem do contrato com o provedor.
+O MeuCliente 2.0 usa Pix avulso pelo Mercado Pago. Cada mês exige uma nova autorização de pagamento pelo cliente. Consulte os [planos e preços](planos.md) e as [instruções de homologação do Pix](mercadopago.md).
 
-## Escolha do provedor
+## Antes de aceitar pagamentos
 
-| Provedor | Quando avaliar |
-| --- | --- |
-| Stripe Billing com Checkout | Se a prioridade for começar com cartão recorrente e usar um portal hospedado para atualizar o pagamento e cancelar. [Stripe Billing](https://stripe.com/br/billing) |
-| Asaas | Se a prioridade for oferecer meios de cobrança comuns no Brasil. Confira quais modalidades de Pix e boleto estão disponíveis para sua conta, como o cliente autoriza recorrência e quando o saldo fica disponível. [Asaas](https://www.asaas.com/) |
+1. Confirme a titularidade da conta recebedora, as condições de uso comercial da hospedagem, as regras de cancelamento e as obrigações fiscais da operação.
+2. Confira no Mercado Pago as tarifas reais, o prazo de disponibilidade do saldo e as regras de estorno e transferência. O preço do plano é bruto. O sistema não calcula o repasse líquido.
+3. Valide credenciais de teste, notificações assinadas e tratamento de falhas. A existência de uma aplicação ou credencial de produção não comprova que o site esteja recebendo pagamentos.
 
-Para começar com o menor número de etapas no produto, vale testar cartão recorrente com checkout hospedado. Se seus clientes pedirem Pix, confirme se a modalidade escolhida permite autorização automática ou se exige que o cliente pague uma nova cobrança a cada mês.
+## Conciliação
 
-Compare o custo efetivo sobre R$ 9,90, incluindo tarifa fixa, percentual, recorrência, antecipação e eventuais estornos. Por exemplo, uma **tarifa hipotética** de R$ 0,50 mais 4% deixaria cerca de **R$ 9,00 por mensalidade**, antes de impostos e outros custos. Use as tarifas reais da sua conta para decidir. Confirme com seu contador a documentação fiscal aplicável à operação.
+O proprietário escolhe o plano e gera o Pix. Só a confirmação do provedor validada no servidor pode conceder o período pago. A emissão do QR Code ou um comprovante enviado por mensagem não bastam. Não altere a assinatura manualmente para simular um recebimento.
 
-## Integração futura
+Se o cliente informar pagamento sem liberação, compare a cobrança da empresa, a referência interna, o valor, a moeda e o estado no provedor. Consulte a cobrança autenticada e verifique as entregas pendentes do webhook. Não peça outro pagamento antes de concluir a conciliação. Em caso de estorno, confira a cobertura restante das demais mensalidades.
 
-1. Cadastre sua operação e a conta bancária no painel do provedor. Configure o plano mensal em reais e teste com as credenciais de sandbox.
-2. Crie uma função de backend que valide a sessão Supabase e confira se a pessoa é responsável pela empresa antes de criar o checkout. O servidor define o preço e associa a assinatura à empresa. O formulário de pagamento fica no provedor.
-3. Receba os webhooks em uma função de backend, valide a assinatura ou credencial do provedor e processe cada evento uma única vez. Atualize a tabela `subscriptions` no servidor. O retorno do usuário ao site após o checkout serve apenas para mostrar o estado da cobrança.
-4. Teste pagamentos aprovados, atrasos, renovação, duplicação de eventos e cancelamentos. Defina a política de acesso durante atrasos e retenha a opção de exportar os dados da empresa.
-5. Valide as condições de cobrança e cancelamento antes de ativar o botão de assinatura e o ambiente de produção.
-
-As chaves secretas do provedor ficam no backend. A cobrança ainda não foi ativada no MeuCliente.
+Pagamentos de assinaturas do MeuCliente são separados de valores de serviços ou orçamentos dos estabelecimentos.
