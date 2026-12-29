@@ -41,6 +41,8 @@ import icon33 from 'lucide-static/icons/moon.svg?raw'
 import icon34 from 'lucide-static/icons/circle-alert.svg?raw'
 import arrowRight from 'lucide-static/icons/arrow-right.svg?raw'
 import mail from 'lucide-static/icons/mail.svg?raw'
+import eye from 'lucide-static/icons/eye.svg?raw'
+import eyeOff from 'lucide-static/icons/eye-off.svg?raw'
 
 export const shapes = {
   'chevron-right': qIcon4,
@@ -86,4 +88,6 @@ export const shapes = {
   'circle-alert': icon34,
   'arrow-right': arrowRight,
   'mail': mail,
+  'eye': eye,
+  'eye-off': eyeOff,
 }

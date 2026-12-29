@@ -59,8 +59,26 @@
   #toast { transition: transform var(--motion-feedback) var(--motion-ease), opacity var(--motion-feedback) }
   .skeleton { animation: fade-in 200ms var(--motion-ease) }
 
-  :is(button,.button,.icon-button,.footer-contact) {
-    transition: transform var(--button-motion);
+  :is(button,.button,.icon-button,.ghost,.footer-contact) {
+    transition:
+      transform var(--button-motion),
+      color var(--motion-feedback) var(--motion-ease),
+      background-color var(--motion-feedback) var(--motion-ease),
+      border-color var(--motion-feedback) var(--motion-ease),
+      box-shadow var(--motion-feedback) var(--motion-ease);
+  }
+  /* Preserva a transição exclusiva de transform no CTA principal da landing (contrato E2E). */
+  .hero-actions .primary { transition: transform var(--button-motion) }
+  /* Microinterações complementares: transição suave de cores e estados em controles, listas e campos. */
+  :is(.app-nav-link,.faq summary,.customer-row,.record-list li,.customer-ref,.footer-links a:not(.footer-contact),.footer-privacy,.segment-change .check) {
+    transition:
+      color var(--motion-feedback) var(--motion-ease),
+      background-color var(--motion-feedback) var(--motion-ease),
+      border-color var(--motion-feedback) var(--motion-ease),
+      transform var(--button-motion);
+  }
+  :is(input,select,textarea) {
+    transition: border-color 150ms ease-out;
   }
   :is(button,.button,.icon-button,.footer-contact):not(:disabled,[aria-disabled=true]):active {
     transform: translateY(1px) scale(.987);
@@ -108,6 +126,70 @@
     }
     .header-inner nav a::after { bottom: 6px }
     .motion-emphasis:hover::after,.header-inner nav a:hover::after { transform: scaleX(1); opacity: 1 }
+
+    /* Microinterações complementares (apenas em dispositivos com mouse/hover). */
+
+    /* Elevação sutil nos cards de recursos e métricas. */
+    :is(.features .motion-card,.metric) {
+      transition: transform 220ms var(--motion-ease);
+    }
+    :is(.features .motion-card,.metric):hover {
+      transform: translateY(-2px);
+    }
+
+    /* Microinteração discreta no ícone da marca ao passar o mouse no logo. */
+    .brand .brand-icon {
+      transition: transform 220ms var(--motion-ease);
+    }
+    .brand:hover .brand-icon {
+      transform: scale(1.06) rotate(-4deg);
+    }
+
+    /* Reação sutil nos itens da faixa de segmentos. */
+    .segment-list > span {
+      transition: color var(--motion-feedback) var(--motion-ease);
+    }
+    .segment-list > span svg {
+      transition: transform 220ms var(--motion-ease);
+    }
+    .segment-list > span:hover {
+      color: var(--primary-text);
+    }
+    .segment-list > span:hover svg {
+      transform: translateY(-2px) scale(1.1);
+    }
+
+    /* Micro-zoom no avatar ao passar o mouse na linha ou referência do cliente. */
+    :is(.customer-ref,.customer-row) .avatar {
+      transition: transform 220ms var(--motion-ease);
+    }
+    :is(.customer-ref:hover,.customer-row:hover) .avatar {
+      transform: scale(1.07);
+    }
+
+    /* Sublinhado deslizante nos links secundários e links simples do rodapé. */
+    :is(.text-link,.footer-links a:not(.footer-contact):not(.footer-legal-link)) {
+      position: relative;
+    }
+    :is(.text-link,.footer-links a:not(.footer-contact):not(.footer-legal-link)):hover {
+      text-decoration: none;
+    }
+    :is(.text-link,.footer-links a:not(.footer-contact):not(.footer-legal-link))::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 .18em;
+      height: max(1.5px,.045em);
+      border-radius: 1em;
+      background: currentColor;
+      opacity: 0;
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 230ms var(--motion-ease), opacity 180ms;
+    }
+    :is(.text-link,.footer-links a:not(.footer-contact):not(.footer-legal-link)):hover::after {
+      transform: scaleX(1);
+      opacity: 1;
+    }
   }
 
   /* A imagem anterior fica atrás da nova até o fim da troca. */
