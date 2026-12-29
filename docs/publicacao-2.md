@@ -2,9 +2,9 @@
 
 ## Situação verificada
 
-- A equipe Arthur usa o plano Hobby. Os [termos da Vercel](https://vercel.com/legal/terms) restringem esse plano a uso pessoal ou não comercial. A venda de assinaturas fica bloqueada até o proprietário viabilizar uma hospedagem compatível e autorizar eventuais custos.
-- A função Supabase `quotes` está ativa na versão 9, com `verify_jwt=false` para a página pública. Esse metadado não confirma equivalência com o código local. O histórico remoto de migrações falhou por tempo esgotado. Confirmar disponibilidade e reconciliar versões antes de qualquer escrita.
-- Sem publicação, aplicação de migrações remotas ou alteração de credenciais nesta verificação. Evite enviar commits a branches com publicação automática enquanto houver bloqueios.
+- O [MeuCliente hospedado na Cloudflare](https://meucliente.meucliente-arthur.workers.dev/) usa o GitHub `37f095f` com o adaptador de hospedagem. Essa versão contém o olhinho e mantém o catálogo público de R$ 9,90. A Vercel permanece como fallback.
+- O Supabase de produção está acessível. A consulta de leitura confirmou a ausência de `plan_catalog`, `workspace_rights(uuid)` e `register_session()`. A função remota `quotes` deve acompanhar a versão do esquema.
+- A branch `entrega/cloudflare-planos` integra a migração, os três planos e os testes. O deploy da versão 2.0 depende da autorização e homologação das migrações, do ajuste da Edge Function e da validação do Pix. Consulte o [guia da Cloudflare](cloudflare.md).
 
 ## Homologação isolada
 

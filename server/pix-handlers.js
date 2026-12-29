@@ -14,10 +14,11 @@ function config(env) {
   const adminKey = env.SUPABASE_SERVICE_ROLE_KEY
   const secret = env.MERCADO_PAGO_WEBHOOK_SECRET
   if (!url || !publicKey || !adminKey || !secret || !token) return null
-  if (mode === 'sandbox' && env.VERCEL_ENV !== 'production' && token.startsWith('TEST-')) {
+  const deployment = env.MEUCLIENTE_ENV ?? env.VERCEL_ENV
+  if (mode === 'sandbox' && deployment !== 'production' && token.startsWith('TEST-')) {
     return { url, publicKey, adminKey, secret, token, mode }
   }
-  if (mode === 'production' && env.VERCEL_ENV === 'production' && token.startsWith('APP_USR-')) {
+  if (mode === 'production' && deployment === 'production' && token.startsWith('APP_USR-')) {
     return { url, publicKey, adminKey, secret, token, mode }
   }
   return null

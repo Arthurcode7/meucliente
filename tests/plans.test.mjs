@@ -183,4 +183,23 @@ test('Planos e permissões de equipe em PostgreSQL isolado',async t=>{
   await act(owner)
   assert.equal(await count(),2)
  })
+ await t.test('Pix reserva os três valores oficiais e ativa o plano confirmado',async()=>{
+  await act(null)
+  for(const [plan,cents,providerId] of [['individual',990,'51235'],['professional',1490,'51236'],['business',1990,'51237']]){
+   await db.exec('begin')
+   try{
+    await db.exec('set role service_role')
+    const bill=await value("select reserve_plan_pix($1,$2,'production',gen_random_uuid(),$3,'qa@example.test')",[org,owner,plan])
+    assert.equal(bill.plan_id,plan)
+    assert.equal(bill.amount_cents,cents)
+    assert.equal(bill.currency,'BRL')
+    await sql("select apply_pix_snapshot($1,$2,'production',$3,'approved',now(),null)",[bill.id,providerId,cents])
+    await db.exec('reset role')
+    assert.deepEqual(await sql('select plan,status from subscriptions where organization_id=$1',[org]),[{plan,status:'active'}])
+   }finally{
+    await db.exec('rollback')
+   }
+  }
+ })
+
 })

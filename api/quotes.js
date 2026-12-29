@@ -134,7 +134,7 @@ export async function handle(req,res,env,client){
   if(remote){
    if(!fingerprint.safeParse(body.token).success)return fail(...errors.gone)
    p.hash=sha(body.token)
-   p.bucket=sha(req.headers['x-vercel-forwarded-for']||req.socket.remoteAddress||'unknown')
+   p.bucket=sha(req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown')
   }
   const canMail=Boolean(env.RESEND_API_KEY&&env.QUOTE_EMAIL_FROM&&/^https:\/\/[a-z0-9.-]+$/i.test(env.AUTH_EMAIL_APP_ORIGIN))
   if(a==='notify'){
@@ -187,9 +187,9 @@ export async function handle(req,res,env,client){
   fail(503,'Orçamentos indisponíveis. Confira a conexão e a configuração do servidor.')
  }
 }
-export default async function quotes(req,res){
- const {SUPABASE_SERVICE_ROLE_KEY,VITE_SUPABASE_URL}=process.env
- if(SUPABASE_SERVICE_ROLE_KEY||!VITE_SUPABASE_URL)return handle(req,res,process.env)
+export default async function quotes(req,res,env=process.env){
+ const {SUPABASE_SERVICE_ROLE_KEY,VITE_SUPABASE_URL}=env
+ if(SUPABASE_SERVICE_ROLE_KEY||!VITE_SUPABASE_URL)return handle(req,res,env)
  res.setHeader('Cache-Control','private, no-store')
  res.setHeader('Content-Type','application/json')
  const fail=(status,error)=>{res.statusCode=status;res.end(JSON.stringify({error}))}

@@ -104,7 +104,11 @@ O cadastro de novas empresas começa inativo. Para a suíte completa, utilize ex
 
 Para incluir o cenário de 300 clientes use `ENV=staging TEST_ACCOUNT=true MEUCLIENTE_TEST_SUPABASE=1 npm run test:e2e`. Para testar capacidade sem serviços externos use `node tests/capacity.mjs`. Veja [resultados e pendências](docs/entrega-2.md).
 
-## Preparação para Vercel
+## Hospedagem na Cloudflare
+
+O comando `npm run build:cloudflare` valida o build e o empacotamento do Worker. Consulte o [guia da Cloudflare](docs/cloudflare.md) para verificar o que está publicado e o [roteiro da versão 2.0](docs/publicacao-2.md) para preparar banco, Auth, orçamentos e Pix.
+
+## Fallback na Vercel
 
 1. Após autorização de publicação, importe o repositório GitHub na Vercel. Use **Vite**, comando `npm run build` e saída `dist`.
 2. Defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` para cada ambiente e inclua suas origens no Supabase Auth. Crie novo build sempre que trocar essas variáveis.
@@ -114,7 +118,7 @@ Para incluir o cenário de 300 clientes use `ENV=staging TEST_ACCOUNT=true MEUCL
 ## Limitações e próximos passos
 
 - O dashboard calcula novos clientes pelo relógio local e clientes atendidos nos últimos 30 dias pelo calendário do banco. O histórico recente de atividades reúne cadastros de clientes e registros de atendimentos.
-- O plano tem um único nível. A base admite papéis de responsável e colaborador, sem interface para gerenciar equipes ou trocar de empresa.
+- A versão 2.0 inclui os planos Individual (R$ 9,90), Profissional (R$ 14,90) e Empresarial (R$ 19,90), com permissões por equipe. A disponibilidade em produção depende da homologação descrita acima.
 - A busca prioriza simplicidade em volumes pequenos. Para bases grandes, avalie índices de busca textual, paginação por cursor e exportação em lotes. A exportação atual gera um arquivo em memória e inclui todos os clientes da empresa, inclusive arquivados.
 - A exclusão é aplicada ao banco operacional. Políticas de retenção de backups, contato do operador e procedimento de atendimento a titulares precisam ser definidos antes do lançamento.
 - Aviso de privacidade e termos de uso são modelos iniciais. Evite armazenar documentos pessoais, informações médicas ou outros dados sensíveis nos campos personalizados.
