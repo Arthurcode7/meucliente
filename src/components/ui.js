@@ -9,7 +9,28 @@ export const themeButton = () => `<button type="button" class="icon-button" data
 export const empty = (title,desc='',symbol='inbox') => `<div class="empty"><span class="feature-icon">${icon(symbol)}</span><strong>${title}</strong>${desc?`<p>${desc}</p>`:''}</div>`
 export function input(label,name,value='',opts={}) {
   const { type='text',required=false,max=160,autocomplete='',placeholder='',min,inputmode }=opts
-  return `<label>${label}<input name="${name}" type="${type}" value="${e(value)}" ${required?'required':''} maxlength="${max}" ${min!==undefined?`minlength="${min}"`:''} ${inputmode?`inputmode="${inputmode}"`:''} ${autocomplete?`autocomplete="${autocomplete}"`:''} placeholder="${e(placeholder)}"></label>`
+  const field=`<input name="${name}" type="${type}" value="${e(value)}" ${required?'required':''} maxlength="${max}" ${min!==undefined?`minlength="${min}"`:''} ${inputmode?`inputmode="${inputmode}"`:''} ${autocomplete?`autocomplete="${autocomplete}"`:''} placeholder="${e(placeholder)}">`
+  if(type==='password') {
+    return `<label>${label}<span class="password-field">${field}<button type="button" class="password-toggle" data-toggle-password aria-label="Mostrar senha" aria-pressed="false" title="Mostrar senha">${icon('eye',20)}</button></span></label>`
+  }
+  return `<label>${label}${field}</label>`
+}
+// Alterna a visibilidade do campo de senha preservando o texto e a posição do cursor.
+export function togglePassword(toggle) {
+  const field=toggle.closest('.password-field')?.querySelector('input')
+  if(!field) return
+  const wasFocused=document.activeElement===field
+  const {selectionStart,selectionEnd}=field
+  const show=field.type==='password'
+  field.type=show?'text':'password'
+  toggle.setAttribute('aria-label',show?'Ocultar senha':'Mostrar senha')
+  toggle.setAttribute('aria-pressed',String(show))
+  toggle.title=show?'Ocultar senha':'Mostrar senha'
+  toggle.innerHTML=icon(show?'eye-off':'eye',20)
+  if(wasFocused) {
+    field.focus()
+    if(selectionStart!==null&&selectionEnd!==null) field.setSelectionRange(selectionStart,selectionEnd)
+  }
 }
 export const area = (label,name,value='',max=10000) => `<label>${label}<textarea name="${name}" rows="3" maxlength="${max}">${e(value)}</textarea></label>`
 export const select = (label,name,entries,current='',required=false) => `<label>${label}<select name="${name}" ${required?'required':''}>${entries.map(([value,text])=>`<option value="${e(value)}" ${String(current)===String(value)?'selected':''}>${e(text)}</option>`).join('')}</select></label>`
