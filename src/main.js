@@ -1,7 +1,7 @@
 import './pwa.js'
 import './styles/main.css'
 import './styles/landing-motion.css'
-import { logo,icon,link,themeButton,skeleton,empty,toast } from './components/ui.js'
+import { logo,icon,link,themeButton,skeleton,empty,toast,togglePassword } from './components/ui.js'
 import { siteFooter } from './components/site-footer.js'
 import { landing,legal } from './pages/landing.js'
 import { observeReveals } from './components/reveal.js'
@@ -238,9 +238,14 @@ async function render(focus=false) {
 function notFound(back) {
  return `<section class="panel error-panel"><h1>Página indisponível</h1>${link(back,'Voltar ao início','button secondary')}</section>`
 }
+root.addEventListener('mousedown',event=>{
+ if(event.target.closest('[data-toggle-password]')) event.preventDefault()
+})
 root.addEventListener('click',async event=>{
  const anchor=event.target.closest('a[data-route]')
  if(anchor&&event.button===0&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey) {event.preventDefault();go(anchor.href)}
+ const passwordToggle=event.target.closest('[data-toggle-password]')
+ if(passwordToggle) togglePassword(passwordToggle)
  if(event.target.closest('[data-theme-toggle]')) {
   const preference=setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark')
   const selector=root.querySelector('#theme-choice select')
