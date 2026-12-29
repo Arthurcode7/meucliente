@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { planPriceCents } from '../src/utils/data.js'
+import { plans } from '../src/config/plans.js'
 import { mercadoPago, paymentSnapshot, ProviderError, signedDelivery, uuid } from './mercadopago.js'
 
 const json = (status, body, headers = {}) => Response.json(body, {
@@ -23,10 +23,10 @@ function config(env) {
   return null
 }
 
-function supabase(url, key) {
+function supabase(url, key, jwt) {
   return createClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4000) }) }
+    global: { headers: jwt ? { Authorization: 'Bearer ' + jwt } : {}, fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(4000) }) }
   })
 }
 
@@ -38,14 +38,15 @@ async function data(query) {
 
 function publicPayment(row, status) {
   return {
-    id: row.id, status, amountCents: row.amount_cents, currency: row.currency,
+    id: row.id, plan: row.plan_id, mode: row.mode, status, amountCents: row.amount_cents, currency: row.currency,
     createdAt: row.created_at, expiresAt: row.expires_at
   }
 }
 
 async function applySnapshot(db, row, snapshot, mode, eventKey = null) {
   if (row && (row.mode !== mode || row.amount_cents !== snapshot.cents
-      || (row.provider_id && row.provider_id !== snapshot.id))) throw new ProviderError(0)
+      || (row.provider_id && row.provider_id !== snapshot.id)
+      || (row.plan_id && row.plan_id !== snapshot.plan))) throw new ProviderError(0)
   await data(db.rpc('apply_pix_snapshot', {
     p_id: row?.id ?? null, p_provider_id: snapshot.id, p_mode: mode, p_amount_cents: snapshot.cents,
     p_status: snapshot.status, p_provider_updated_at: snapshot.updatedAt, p_event_key: eventKey
@@ -58,16 +59,29 @@ async function createPayment(request, db, provider, mode, organizationId, user) 
   if (!user.email_confirmed_at || !user.email || user.email.length > 254) {
     return error(403, 'Confirme seu e-mail antes de gerar uma cobrança.')
   }
-  await data(db.from('pix_payments').upsert({
-    organization_id: organizationId, request_key: key, mode, amount_cents: planPriceCents,
-    payer_email: user.email, expires_at: new Date(Date.now() + 24 * 60 * 60_000).toISOString()
-  }, { onConflict: 'organization_id,mode,request_key', ignoreDuplicates: true }))
-  const row = await data(db.from('pix_payments').select('*').eq('organization_id', organizationId)
-    .eq('mode', mode).eq('request_key', key).single())
-  if (!row.provider_id && Date.now() - Date.parse(row.created_at) >= 60 * 60_000) {
-    return error(409, 'Não foi possível recuperar esta cobrança. Entre em contato com o suporte.')
+  const body = await request.json().catch(() => null)
+  const plan = plans.find(p => p.id === body?.plan)
+  if (!plan || Object.keys(body).length !== 1) return error(400, 'Informe somente o plano desejado.')
+  const row = await data(db.rpc('reserve_plan_pix', {
+    p_org: organizationId, p_user: user.id, p_key: key, p_mode: mode, p_plan: plan.id, p_email: user.email
+  }))
+  if (row.error) {
+    if (row.error === 'owner') return error(403, 'Apenas o proprietário pode contratar.')
+    if (row.error === 'rate') return error(429, 'Aguarde antes de gerar outro Pix.', { 'Retry-After': '3600' })
+    const messages = {
+      pending: 'Já existe um Pix de outro plano. Aguarde o vencimento antes de gerar outro.',
+      key: 'Esta chave já foi usada para outro plano.',
+      legacy: 'Seu contrato atual precisa ser revisado pelo suporte antes da troca.',
+      period: 'Aguarde o fim da mensalidade atual para contratar um plano diferente.',
+      seats: 'Escolha quem ficará na equipe e revogue os convites excedentes antes da troca.'
+    }
+    return error(409, messages[row.error] || 'Confira as condições do plano antes de contratar.')
   }
-
+  if (row.plan_id !== plan.id || row.amount_cents !== plan.cents || row.organization_id !== organizationId
+      || row.mode !== mode || row.currency !== 'BRL') throw new ProviderError(0)
+  if (!row.provider_id && Date.now() >= Date.parse(row.expires_at)) {
+    return error(409, 'Esta cobrança expirou. Gere outro Pix.')
+  }
   const payment = await (row.provider_id ? provider.get(row.provider_id) : provider.create(row))
   const snapshot = paymentSnapshot(payment, mode)
   if (payment.external_reference !== row.id) throw new ProviderError(0)
@@ -145,12 +159,13 @@ export function pixHandler(action, env = process.env, dependencies = { supabase,
 
       const token = /^Bearer ([\w.-]+)$/i.exec(request.headers.get('authorization') ?? '')?.[1]
       if (!token) return error(401, 'Entre na sua conta para continuar.')
-      const auth = dependencies.supabase(settings.url, settings.publicKey)
+      const auth = dependencies.supabase(settings.url, settings.publicKey, token)
       const { data: identity, error: authError } = await auth.auth.getUser(token)
       if (authError?.status >= 500 || authError?.name === 'AuthRetryableFetchError') {
         throw new Error('Falha de autenticação no serviço Pix')
       }
       if (!identity?.user) return error(401, 'Entre na sua conta para continuar.')
+      if (await data(auth.rpc('session_allowed')) !== true) return error(401, 'Sessão encerrada. Entre novamente.')
       const organization = await data(db.from('organizations').select('id')
         .eq('owner_id', identity.user.id).maybeSingle())
       if (!organization) return error(403, 'O Pix está disponível para o responsável por uma empresa cadastrada.')

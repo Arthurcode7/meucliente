@@ -124,6 +124,10 @@ export async function handle(req,res,env,client){
    const jwt=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
    const user=jwt&&(await admin.auth.getUser(jwt)).data.user
    if(!user)return fail(401,'Entre na conta novamente.')
+   const scoped=client||createClient(env.VITE_SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{
+    global:{headers:{Authorization:'Bearer '+jwt}},auth:{persistSession:false,autoRefreshToken:false}
+   })
+   if((await scoped.rpc('session_allowed')).data!==true)return fail(401,'Sessão encerrada. Entre novamente.')
    org=id.parse(body.org);actor_id=user.id
   }
   const p=schemas[a].parse(body)

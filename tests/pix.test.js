@@ -74,3 +74,151 @@ test('reconciliação recusa outro meio, moeda, ambiente e fração de centavo',
     assert.throws(() => paymentSnapshot({ ...payment, ...patch }, 'sandbox'))
   }
 })
+
+test('checkout vincula a sessão, a oferta e o valor do catálogo ao Pix', async () => {
+  const env = {
+    VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: 'publica-local',
+    SUPABASE_SERVICE_ROLE_KEY: 'admin-local', MERCADO_PAGO_MODE: 'sandbox',
+    MERCADO_PAGO_ACCESS_TOKEN: 'TEST-local', MERCADO_PAGO_WEBHOOK_SECRET: 'local'
+  }
+  let owner = true, session = true, reason, issued = 0, applied = 0
+  const row = {
+    organization_id: id, id, mode: 'sandbox', amount_cents: 1490, plan_id: 'professional',
+    created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 1800000).toISOString(), currency: 'BRL'
+  }
+  const token = 'usuario-local'
+  const admin = {
+    from(table) {
+      return {
+        select() { return this },
+        eq() { return this },
+        maybeSingle: () => ({data: owner ? {id} : null}),
+        single: () => {
+          assert.equal(table, 'pix_payments')
+          return {data: {status: 'pending'}}
+        }
+      }
+    },
+    rpc(name, body) {
+      if (name === 'reserve_plan_pix') {
+        assert.equal(body.p_plan, row.plan_id)
+        assert.equal(body.p_user, id)
+        return {data: reason ? {error: reason} : row}
+      }
+      assert.equal(name, 'apply_pix_snapshot')
+      assert.equal(body.p_amount_cents, 1490)
+      applied++
+      return {data: null}
+    }
+  }
+  const handler = pixHandler('create', env, {
+    supabase(url, key, jwt) {
+      if (key === env.SUPABASE_SERVICE_ROLE_KEY) return admin
+      assert.equal(jwt, token)
+      return {
+        auth: {getUser: () => ({data: {user: {id,email_confirmed_at: '2026-12-01',email: 'qa@example.invalid'}}})},
+        rpc(name) { assert.equal(name, 'session_allowed'); return {data: session} }
+      }
+    },
+    mercadoPago: () => ({
+      create: async data => {
+        issued++
+        assert.equal(data.amount_cents,1490)
+        return {...payment, transaction_amount: 14.9, metadata: {mc_plan: 'professional'},
+          point_of_interaction: {transaction_data: {qr_code: 'pix-local',qr_code_base64: 'abc'}}}
+      }
+    })
+  })
+  const post = body => handler(new Request('https://example.invalid/pagamentos/pix', {
+    method: 'POST', body: JSON.stringify(body),
+    headers: {authorization: 'Bearer '+token, 'idempotency-key': id, 'content-type': 'application/json'}
+  }))
+  const body = {plan:'professional'}
+  assert.equal((await post({...body,amount: 1})).status,400)
+  assert.equal((await post({plan:'outra'})).status,400)
+  session=false
+  assert.equal((await post(body)).status,401)
+  owner=false;session=true
+  assert.equal((await post(body)).status,403)
+  owner=true
+  for (reason of ['seats','period','pending','key','legacy']) assert.equal((await post(body)).status,409)
+  reason='rate'
+  assert.equal((await post(body)).status,429)
+  assert.equal(issued,0)
+  reason=null
+  const response=await post(body)
+  assert.equal(response.status,200)
+  const result=await response.json()
+  assert.equal(result.pix.copyPaste,'pix-local')
+  assert.equal(result.amountCents,1490)
+  assert.equal(result.plan,'professional')
+  assert.equal(result.mode,'sandbox')
+  assert.equal(applied,1)
+})
+
+test('a produção recusa credenciais de sandbox mesmo com modo de teste', async () => {
+  const handler=pixHandler('create',{
+    VERCEL_ENV:'production', MERCADO_PAGO_MODE:'sandbox', MERCADO_PAGO_ACCESS_TOKEN:'TEST-local',
+    VITE_SUPABASE_URL:'http://127.0.0.1', VITE_SUPABASE_PUBLISHABLE_KEY:'publica-local',
+    SUPABASE_SERVICE_ROLE_KEY:'admin-local', MERCADO_PAGO_WEBHOOK_SECRET:'local'
+  },{})
+  assert.equal((await handler(new Request('https://example.invalid',{method:'POST'}))).status,503)
+})
+
+test('Pix em PostgreSQL descartável: isolamento, renovação, conciliação e estorno', async t=>{
+  const {PGlite}=await import('@electric-sql/pglite')
+  const {readFile,readdir}=await import('node:fs/promises')
+  const db=new PGlite()
+  t.after(()=>db.close())
+  await db.exec(await readFile(new URL('../supabase/tests/auth-fixture.sql',import.meta.url),'utf8'))
+  await db.exec('create role service_role bypassrls')
+  const dir=new URL('../supabase/migrations/',import.meta.url)
+  for(const file of (await readdir(dir)).filter(f=>f.endsWith('.sql')).sort()){
+    await db.exec(await readFile(new URL(file,dir),'utf8'))
+  }
+  const scalar=async (query,values=[])=>(await db.query(query,values)).rows[0]?.result
+  await scalar("select set_config('request.jwt.claim.sub',$1,false)",[id])
+  const org=await scalar("select onboard('Empresa Pix','QA','Outros',null,'[]') result")
+  const reserve=(mode,plan='professional',key=crypto.randomUUID(),user=id)=>scalar(
+    "select reserve_plan_pix($1,$2,$3,$4,$5,'qa@example.invalid') result",[org,user,mode,key,plan])
+  const reconcile=(row,pid,status,offset=0)=>scalar(
+    "select apply_pix_snapshot($1,$2,$3,$4,$5,now()+$6*interval '1 hour',null)",
+    [row.id,pid,row.mode,row.amount_cents,status,offset])
+  const check=async()=>{
+    await db.exec('reset role')
+    const state=await scalar("select jsonb_build_array(plan,status,customer_limit,paid_until) result from subscriptions where organization_id=$1",[org])
+    await db.exec('set role service_role')
+    return state
+  }
+  await db.exec('set role authenticated')
+  await assert.rejects(reserve('production'),e=>e.code==='42501')
+  await db.exec('set role service_role')
+  assert.equal((await reserve('production','individual',id,crypto.randomUUID())).error,'owner')
+  const sandbox=await reserve('sandbox')
+  await reconcile(sandbox,'1001','approved')
+  assert.deepEqual(await check(),['individual','inactive',300,null])
+  const invoice=await reserve('production','professional',id)
+  assert.equal(invoice.amount_cents,1490)
+  assert.equal((await reserve('production')).id,invoice.id)
+  assert.equal((await reserve('production','business',id)).error,'key')
+  assert.equal((await reserve('production','business')).error,'pending')
+  await assert.rejects(reconcile({...invoice,amount_cents:990},'1002','approved'),/divergente/)
+  await reconcile(invoice,'1002','pending')
+  assert.equal((await check())[1],'inactive')
+  await reconcile(invoice,'1002','approved',1)
+  const active=await check()
+  assert.deepEqual(active.slice(0,3),['professional','active',750])
+  assert.ok(Date.parse(active[3])>Date.now()+27*86400000)
+  await reconcile(invoice,'1002','approved',2)
+  assert.deepEqual(await check(),active)
+  assert.equal((await reserve('production','business')).error,'period')
+  const renewal=await reserve('production')
+  await reconcile(renewal,'1003','approved',1)
+  assert.ok(Date.parse((await check())[3])>Date.parse(active[3])+27*86400000)
+  await reconcile(renewal,'1003','refunded',2)
+  assert.deepEqual(await check(),active)
+  await reconcile(invoice,'1002','charged_back',3)
+  assert.deepEqual(await check(),['professional','inactive',750,null])
+  await reconcile(invoice,'1002','approved',4)
+  assert.equal((await check())[1],'inactive')
+})

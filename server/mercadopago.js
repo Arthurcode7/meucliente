@@ -1,3 +1,4 @@
+import { plans } from '../src/config/plans.js'
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 import { setTimeout as pause } from 'node:timers/promises'
 
@@ -50,7 +51,8 @@ export function mercadoPago(token, fetcher = fetch) {
       return request('', {
         payment_method_id: 'pix',
         transaction_amount: row.amount_cents / 100,
-        description: 'Plano Básico MeuCliente',
+        description: 'MeuCliente · ' + (plans.find(p => p.id === row.plan_id)?.name || 'Mensalidade'),
+        metadata: { mc_plan: row.plan_id },
         external_reference: row.id,
         payer: { email: row.payer_email },
         date_of_expiration: new Date(row.expires_at).toISOString()
@@ -95,5 +97,5 @@ export function paymentSnapshot(payment, mode) {
       || cents <= 0 || Math.abs(payment.transaction_amount * 100 - cents) > 0.000001) {
     throw new ProviderError(0)
   }
-  return { id, cents, status: payment.status, updatedAt: new Date(updated).toISOString() }
+  return { id, cents, ...(payment.metadata?.mc_plan ? {plan: payment.metadata.mc_plan} : {}), status: payment.status, updatedAt: new Date(updated).toISOString() }
 }

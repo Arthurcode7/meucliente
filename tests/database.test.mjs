@@ -127,7 +127,8 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
    await assert.rejects(sql("select quote_command('list',$1,$2,'{}')",[orgA,a]),denied)
   }
   await db.exec('reset role;set role service_role')
-  const client={auth:{getUser:async id=>({data:{user:{id}}})},rpc:async(_,{a,org,actor_id,p})=>{
+  const client={auth:{getUser:async id=>({data:{user:{id}}})},rpc:async(_,{a,org,actor_id,p}={})=>{
+   if(_==='session_allowed')return {data:true}
    try{return {data:await one('select quote_command($1,$2,$3,$4) as value',[a,org,actor_id,JSON.stringify(p)])}}
    catch(error){if(error.code!=='23503')throw error;return {error}}
   }}
