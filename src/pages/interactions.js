@@ -87,6 +87,7 @@ function bindCustomerPicker(form,org) {
  search.click()
 }
 export function bindHistory(ctx,list,customer=null) {
+ if(!ctx.crm)return
  document.querySelector('[data-new-interaction]').onclick=()=>editInteraction(ctx,{},customer)
  if(ctx.query.has('novo')) {
   ctx.consumeQuery('novo')

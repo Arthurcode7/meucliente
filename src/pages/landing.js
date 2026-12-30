@@ -1,5 +1,5 @@
 import { icon,logo,link,themeButton } from '../components/ui.js'
-import { plan } from '../utils/data.js'
+import { pricing } from './plans.js'
 
 const menu = [['recursos','Recursos'],['segmentos','Para quem é'],['precos','Planos'],['faq','Perguntas']]
 const demoPeople = [['AM','Ana Martins','(11) 90000-0001','Frequente','green'],['RL','Rafael Lima','(11) 90000-0002','Novo cliente','blue'],['JC','Juliana Costa','(11) 90000-0003','Retorno','amber']]
@@ -27,15 +27,10 @@ const features = [
  ['message-circle','Atalho para WhatsApp','Abra uma conversa direto pelo telefone salvo no perfil.'],
  ['download','Exportação em CSV','Baixe seus registros com os campos personalizados da empresa.']
 ]
-const benefits = [
- `Até ${plan.defaultCustomerLimit} clientes ativos`,
- 'Campos personalizados, tags e pesquisa',
- 'Histórico e atalho para WhatsApp'
-]
 const faq = [
  ['Preciso instalar algum aplicativo?','O MeuCliente funciona no navegador do celular, tablet ou computador.'],
  ['O MeuCliente funciona para o meu segmento?','Você pode adaptar os campos de cadastro e as tags à rotina da sua empresa.'],
- ['Quando a assinatura estará disponível?','O plano Básico tem preço previsto de '+plan.price+' por mês e será disponibilizado futuramente.'],
+ ['Como funciona a assinatura?', 'Escolha um plano e acesse Configurações para conferir a disponibilidade do Pix. A renovação é mensal e manual. O cadastro por si só não gera cobrança.'],
  ['Posso baixar meus dados?','Você pode exportar os clientes da sua empresa em CSV na área de configurações.']
 ]
 export function landing() {
@@ -50,12 +45,12 @@ export function landing() {
  </div>${demo()}</div></section>
  <section class="segment-strip" id="segmentos"><div class="site-wrap"><h2 data-reveal>Para quem faz o próprio negócio acontecer</h2><div class="segment-list" data-reveal-group>${[['scissors','Barbearias'],['sparkles','Salões de beleza'],['wrench','Oficinas'],['smartphone','Assistências técnicas'],['store','Lojas'],['briefcase-business','Prestadores de serviços']].map(([symbol,title])=>`<span>${icon(symbol,20)}${title}</span>`).join('')}</div></div></section>
  <section class="site-section site-wrap" id="recursos"><div class="section-heading" data-reveal><span>RECURSOS</span><h2>Menos planilhas. Mais atenção aos clientes.</h2><p>As ferramentas essenciais para organizar o dia a dia do seu negócio.</p></div><div class="features" data-reveal-group>${features.map(([symbol,title,description])=>`<article class="motion-card"><span class="feature-icon">${icon(symbol)}</span><h3>${title}</h3><p>${description}</p></article>`).join('')}</div></section>
- <section class="price-section" id="precos"><div class="site-wrap"><div class="section-heading" data-reveal><span>PLANOS</span><h2>Comece com o essencial</h2></div><article class="price-card motion-card" data-reveal><h3>${plan.name}</h3><p class="price">${plan.price}<small>/mês</small></p><p>Preço previsto. A assinatura comercial será disponibilizada futuramente.</p><ul>${benefits.map(item=>`<li>${icon('check',18)}${item}</li>`).join('')}</ul>${link('/cadastro','Criar conta','button primary')}</article></div></section>
+ ${pricing()}
  <section class="site-section site-wrap" id="faq"><div class="section-heading" data-reveal><h2>Perguntas frequentes</h2></div><div class="faq" data-reveal-group>${faq.map(([q,a])=>`<details><summary>${q}${icon('plus')}</summary><p>${a}</p></details>`).join('')}</div></section>
  <section class="site-wrap"><div class="cta" data-reveal><h2>Seu próximo atendimento começa aqui.</h2>${link('/cadastro','Criar conta','button primary large')}</div></section>
  </main>`
 }
 export function legal(path) {
  const privacy=path==='/privacidade'
- return `<header class="site-header"><div class="site-wrap header-inner">${logo()}${themeButton()}</div></header><main id="principal" class="legal panel"><h1>${privacy?'Aviso de privacidade':'Termos de uso'}</h1><p><strong>Modelo inicial sujeito a revisão jurídica antes do lançamento comercial.</strong></p>${privacy?`<h2>Dados e finalidade</h2><p>O MeuCliente usa e-mail, nome e informações da empresa para autenticar responsáveis e manter o espaço de trabalho. Os dados dos clientes são cadastrados pela empresa para organizar contatos e atendimentos.</p><h2>Acesso, exportação e exclusão</h2><p>Use as configurações para baixar os clientes em CSV ou excluir a conta e os dados da empresa. Para solicitações de titulares sobre registros de clientes, procure a empresa que realizou o cadastro. O contato do operador e os prazos de retenção e backup deverão ser definidos antes do lançamento.</p>`:`<h2>Uso do MeuCliente</h2><p>O acesso passa por cadastro, confirmação de e-mail e configuração da empresa. As condições comerciais futuras serão apresentadas antes de qualquer contratação.</p><h2>Responsabilidade pelo cadastro</h2><p>Cadastre somente informações necessárias e que sua empresa esteja autorizada a tratar. Evite inserir documentos pessoais, dados médicos ou outros dados sensíveis. Mantenha suas credenciais protegidas.</p>`}${link('/','Voltar ao início','button secondary')}</main>`
+ return `<header class="site-header"><div class="site-wrap header-inner">${logo()}${themeButton()}</div></header><main id="principal" class="legal panel"><h1>${privacy?'Aviso de privacidade':'Termos de uso'}</h1><p><strong>Modelo inicial sujeito a revisão jurídica antes do lançamento comercial.</strong></p>${privacy?`<h2>Dados e finalidade</h2><p>O MeuCliente usa e-mail, nome e informações da empresa para autenticar responsáveis e manter o espaço de trabalho. Os dados dos clientes são cadastrados pela empresa para organizar contatos e atendimentos.</p><h2>Acesso, exportação e exclusão</h2><p>Use as configurações para baixar os clientes em CSV ou excluir a conta e os dados da empresa. Para solicitações de titulares sobre registros de clientes, procure a empresa que realizou o cadastro. O contato do operador e os prazos de retenção e backup deverão ser definidos antes do lançamento.</p>`:`<h2>Uso do MeuCliente</h2><p>O acesso passa por cadastro, confirmação de e-mail e configuração da empresa. Confira os limites e as condições do plano antes de contratar.</p><h2>Responsabilidade pelo cadastro</h2><p>Cadastre somente informações necessárias e que sua empresa esteja autorizada a tratar. Evite inserir documentos pessoais, dados médicos ou outros dados sensíveis. Mantenha suas credenciais protegidas.</p>`}${link('/','Voltar ao início','button secondary')}</main>`
 }

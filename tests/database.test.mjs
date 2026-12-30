@@ -25,6 +25,7 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
  await db.exec(await readFile(new URL('../supabase/migrations/20261214000100_quotes.sql',import.meta.url),'utf8'))
  await db.exec(await readFile(new URL('../supabase/migrations/20261219000200_simple_quotes.sql',import.meta.url),'utf8'))
  await db.exec(await readFile(new URL('../supabase/migrations/20261220000100_quote_costs.sql',import.meta.url),'utf8'))
+ await db.exec(await readFile(new URL('../supabase/migrations/20261229000100_quote_sharing.sql',import.meta.url),'utf8'))
  const sql=async(text,params=[]) => (await db.query(text,params)).rows
  const one=async(text,params=[]) => (await sql(text,params))[0]?.value
  async function act(user) {
@@ -126,7 +127,8 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
    await assert.rejects(sql("select quote_command('list',$1,$2,'{}')",[orgA,a]),denied)
   }
   await db.exec('reset role;set role service_role')
-  const client={auth:{getUser:async id=>({data:{user:{id}}})},rpc:async(_,{a,org,actor_id,p})=>{
+  const client={auth:{getUser:async id=>({data:{user:{id}}})},rpc:async(_,{a,org,actor_id,p}={})=>{
+   if(_==='session_allowed')return {data:true}
    try{return {data:await one('select quote_command($1,$2,$3,$4) as value',[a,org,actor_id,JSON.stringify(p)])}}
    catch(error){if(error.code!=='23503')throw error;return {error}}
   }}
@@ -138,7 +140,16 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
    return data
   }
   const doc=fresh({org:{name:'Empresa'},session:{user:{}}})
-  Object.assign(doc,{title:'Exemplo',client:{name:'Contato'},money:{total:1}})
+  // JPEG sintético de um pixel, marcado para uso interno.
+  const pixel='/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACP/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AP7//2Q=='
+  doc.photos.push({caption:'Interna',data:pixel,show:false})
+  Object.assign(doc,{title:'Exemplo',client:{name:'Contato',notes:'Reservado',email:'contato@example.invalid',phone:'1122223333',tax:'Documento'},money:{total:1}})
+  function commercialOnly(payload){
+   assert.deepEqual(payload.doc.client,{name:'Contato'})
+   assert.deepEqual(payload.doc.photos,[])
+   assert.doesNotMatch(JSON.stringify(payload),/costs|12,34|materials|Interna|Reservado|contato@example|1122223333|Documento/)
+   assert.ok(!JSON.stringify(payload).includes(pixel))
+  }
   Object.assign(doc.items[0],{name:'Revisão',price:'50'})
   const id=crypto.randomUUID(),base={id,doc,customer:customerA,revision:0,costs:{materials:'12,34',labor:'',other:'',mode:'margin',rate:'20'}}
   await call('save',{...base,costs:{...base.costs,rate:'100'}},a,422)
@@ -157,7 +168,13 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   assert.equal(q.total,5000)
   const first=await call('share',{id,revision:q.revision})
   const read=token=>({token,fingerprint:q.fingerprint})
+  await call('read',read('inválido'),null,410)
+  await call('read',read('0'.repeat(64)),null,410)
   const pub=await call('read',read(first.token),null)
+  commercialOnly(pub)
+  assert.equal(pub.state,'pending')
+  assert.equal(pub.total,5000)
+  assert.equal((await call('get',{id})).doc.photos[0].data,pixel)
   for(const key of ['customer','id','organization_id','revision','token_hash','events'])assert.ok(!(key in pub))
   await call('revoke',{id,revision:first.revision})
   await call('read',read(first.token),null,410)
@@ -172,7 +189,10 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   await call('approve',{...signature,fingerprint:'a'.repeat(64)},null,409)
   const approved=await call('approve',signature,null)
   for(const payload of [pub,approved,first,await call('list')])assert.doesNotMatch(JSON.stringify(payload),/costs|12,34|materials/)
+  commercialOnly(approved)
   assert.equal(approved.decision.hash,q.fingerprint)
+  assert.equal((await call('read',read(share.token),null)).decision.id,approved.decision.id)
+  await call('refuse',read(share.token),null,409)
   await call('approve',signature,null,409)
   await call('save',{...base,revision:7},a,422)
   const next=crypto.randomUUID()
@@ -193,6 +213,42 @@ test('migration PostgreSQL com duas empresas e papéis do Supabase',async t=>{
   assert.equal(unlinked.customer,null)
   assert.equal((await call('list',{})).count,3)
   assert.equal(await one('select count(*)::int as value from interactions'),before)
+  await sql("insert into organization_members(organization_id,user_id,role) values($1,$2,'member')",[orgA,member])
+  await act(member)
+  await assert.rejects(sql('update organization_members set can_share_quotes=true where user_id=$1',[member]),denied)
+  await db.exec('reset role;set role service_role')
+  const change={id:loose,revision:unlinked.revision}
+  await call('get',{id:loose},member,403)
+  await call('share',change,member,403)
+  await db.exec('reset role')
+  await sql('update organization_members set can_share_quotes=true where organization_id=$1 and user_id=$2',[orgA,member])
+  await db.exec('set role service_role')
+  const privateDraft=crypto.randomUUID()
+  await call('save',{...base,id:privateDraft})
+  await call('get',{id:privateDraft},member,410)
+  assert.equal((await call('list',{status:'draft'},member)).count,0)
+  await call('cancel',{id:privateDraft,revision:1})
+  await call('get',{id:privateDraft},member,410)
+  assert.equal((await call('list',{status:'cancelled'},member)).count,0)
+  const staff=await call('get',{id:loose},member)
+  assert.equal(staff.staff,true)
+  commercialOnly(staff)
+  await call('get',{id:loose,org:orgB},member,403)
+  await call('cancel',change,member,403)
+  await call('save',{...base,id:crypto.randomUUID()},member,403)
+  await call('recovery',{},member,403)
+  const delegated=await call('share',change,member)
+  commercialOnly(delegated)
+  assert.equal((await call('read',{token:delegated.token},null)).number,unlinked.number)
+  const renewed=await call('share',{id:loose,revision:delegated.revision},member)
+  assert.notEqual(renewed.token,delegated.token)
+  await call('read',{token:delegated.token},null,410)
+  await call('revoke',{id:loose,revision:renewed.revision},member)
+  await call('read',{token:renewed.token},null,410)
+  await db.exec('reset role')
+  assert.equal(await one("select count(*)::int as value from quote_events where quote_id=$1 and actor=$2 and action in ('share','revoke')",[loose,member]),3)
+  await sql('delete from organization_members where organization_id=$1 and user_id=$2',[orgA,member])
+  await call('get',{id:loose},member,403)
   await sql('update quote_limits set hits=35,started=now()')
   await call('read',read(share.token),null,429)
  })

@@ -1,28 +1,34 @@
 import {installOption,bindInstall} from '../pwa.js'
 import { bindSegmentFields,confirmSegmentChange } from './segment-fields.js'
 import { heading,input,area,select,button,formError,bindForm,toast,popup,closePopup,confirmAction,empty } from '../components/ui.js'
-import { escape as e,segments,types,plan,phone,csv,display,localDate } from '../utils/data.js'
+import { escape as e,segments,types,phone,csv,display,localDate } from '../utils/data.js'
 import { supabase,rpc,rows,scoped,table } from '../services/supabase.js'
 import { getFields,tagChip } from './customers.js'
+import { plans } from '../config/plans.js'
+import { price,subscriptionPanel } from './plans.js'
+
 export async function settings(ctx) {
  const org=ctx.org
  const owner=org.owner_id===ctx.session.user.id
  const [fields,tags,subscription]=await Promise.all([
   getFields(org.id),rows(scoped('tags',org.id).order('name')),
-  rows(scoped('subscriptions',org.id).maybeSingle())
+  rows(scoped('subscriptions',org.id,'plan,status,customer_limit,paid_until').single())
  ])
  return {fields,tags,owner,html:heading('Configurações','Gerencie sua empresa, suas preferências e seus dados.')+
  `<div class="settings-grid">
+ ${subscriptionPanel(subscription,owner,ctx.writable)}
+ ${owner?'<div class="panel settings-panel" id="team-settings"></div>':''}
+ <div id="device-settings"></div>
  <section class="panel settings-panel"><h2>Empresa e perfil</h2><form id="company-form" class="stack">
  ${input('Nome do responsável','responsible',ctx.profile?.name,{required:true})}
  ${owner?input('Empresa','name',org.name,{required:true})+select('Segmento','segment',segments.map(value=>[value,value]),org.segment)+'<button type="button" class="button secondary" id="review-fields" aria-controls="segment-fields" aria-expanded="false">Revisar campos do segmento</button><div id="segment-fields" aria-live="polite" hidden></div>'+input('Telefone comercial','phone',org.phone,{type:'tel',max:40}):`<p>${e(org.name)} · ${e(org.segment)}</p>`}
  ${input('E-mail da conta','email',ctx.session.user.email,{type:'email',max:254}).replace('<input','<input readonly')}
  ${formError}${button('Salvar informações','button primary','','type="submit"')}</form></section>
- <section class="panel settings-panel"><h2>Aparência</h2><div id="theme-choice">${select('Tema da interface','theme',[['system','Seguir o dispositivo'],['light','Claro'],['dark','Escuro']],ctx.theme())}</div>${installOption()}<hr><h2>Plano</h2><p><strong>${plan.name}</strong></p><p>Limite de ${subscription?.customer_limit??'—'} clientes ativos. Preço previsto de ${plan.price}/mês. A assinatura será disponibilizada futuramente.</p><hr><h2>Exportação</h2><p>Baixe seus clientes ativos e arquivados com os campos personalizados.</p>${owner?button('Exportar clientes em CSV','button secondary','download','type="button" id="export-data"'):'<p>A exportação está disponível para o responsável pela empresa.</p>'}</section>
+ <section class="panel settings-panel"><h2>Aparência</h2><div id="theme-choice">${select('Tema da interface','theme',[['system','Seguir o dispositivo'],['light','Claro'],['dark','Escuro']],ctx.theme())}</div>${installOption()}<hr><h2>Exportação</h2><p>Baixe seus clientes ativos e arquivados com os campos personalizados.</p>${owner?button('Exportar clientes em CSV','button secondary','download','type="button" id="export-data"'):'<p>A exportação está disponível para o responsável pela empresa.</p>'}</section>
  <section class="panel settings-panel"><div class="inline-heading"><h2>Campos personalizados</h2>${owner?button('Novo campo','button secondary','plus','type="button" id="new-field"'):''}</div><p>Evite guardar CPF, informações médicas ou outros dados sensíveis.</p>
  ${fields.length?`<ul class="settings-list">${fields.map(field=>`<li><div><strong>${e(field.name)}</strong><small>${types[field.type]} · ${field.active?'Ativo':'Inativo'}${field.required?' · Obrigatório':''}</small></div>${owner?button('Editar','button secondary','pencil',`type="button" data-field="${field.id}"`):''}</li>`).join('')}</ul>`:empty('Nenhum campo personalizado','','sliders-horizontal')}</section>
- <section class="panel settings-panel"><div class="inline-heading"><h2>Tags</h2>${button('Nova tag','button secondary','plus','type="button" id="new-tag"')}</div>
- ${tags.length?`<ul class="settings-list">${tags.map(tag=>`<li>${tagChip(tag)}<div class="actions">${button('Editar','button secondary','pencil',`type="button" data-tag="${tag.id}"`)}${button('Excluir','button danger-outline','trash-2',`type="button" data-delete-tag="${tag.id}"`)}</div></li>`).join('')}</ul>`:empty('Nenhuma tag cadastrada','','tags')}</section>
+ <section class="panel settings-panel"><div class="inline-heading"><h2>Tags</h2>${ctx.crm?button('Nova tag','button secondary','plus','type="button" id="new-tag"'):''}</div>
+ ${tags.length?`<ul class="settings-list">${tags.map(tag=>`<li>${tagChip(tag)}${ctx.crm?`<div class="actions">${button('Editar','button secondary','pencil',`type="button" data-tag="${tag.id}"`)}${button('Excluir','button danger-outline','trash-2',`type="button" data-delete-tag="${tag.id}"`)}</div>`:''}</li>`).join('')}</ul>`:empty('Nenhuma tag cadastrada','','tags')}</section>
  <section class="panel settings-panel"><h2>Alterar senha</h2><form id="password-form" class="stack">${input('Senha atual','current','',{type:'password',required:true,max:128,autocomplete:'current-password'})}${input('Nova senha','password','',{type:'password',required:true,min:8,max:128,autocomplete:'new-password'})}${input('Confirme a nova senha','confirmation','',{type:'password',required:true,min:8,max:128,autocomplete:'new-password'})}${formError}${button('Alterar senha','button primary','','type="submit"')}</form></section>
  <section class="panel settings-panel"><h2>Excluir conta</h2><p>${owner?'Exclua sua conta e os dados da empresa que você possui.':'Exclua sua conta e seus vínculos de acesso.'} Essa ação é permanente.</p>${button('Excluir minha conta','button danger-outline','trash-2','type="button" id="delete-account"')}</section>
  </div>`}
@@ -84,6 +90,13 @@ async function exportCustomers(org) {
 }
 export function bindSettings(ctx,{fields,tags,owner}) {
  bindInstall()
+ const devices=document.querySelector('#device-settings')
+ import('./devices.js').then(m=>{if(devices.isConnected)return m.bindDevices(ctx)}).catch(()=>{devices.textContent='Recarregue a página para consultar os dispositivos.'})
+ if(owner){
+  const team=document.querySelector('#team-settings')
+  import('./team.js').then(m=>{if(team.isConnected)return m.bindTeam(ctx)}).catch(()=>{team.textContent='Recarregue a página para consultar a equipe.'})
+  bindCheckout(ctx)
+ }
  const form=document.querySelector('#company-form')
  const changes=owner?bindSegmentFields(form,ctx.org,fields):null
  bindForm(form,async data=>{
@@ -112,8 +125,8 @@ export function bindSettings(ctx,{fields,tags,owner}) {
    finally{target.disabled=false}
   }
  }
- document.querySelector('#new-tag').onclick=()=>editorTag(ctx)
- for(const tag of tags) {
+ if(ctx.crm)document.querySelector('#new-tag').onclick=()=>editorTag(ctx)
+ for(const tag of ctx.crm?tags:[]) {
   document.querySelector('[data-tag="'+tag.id+'"]').onclick=()=>editorTag(ctx,tag)
   document.querySelector('[data-delete-tag="'+tag.id+'"]').onclick=()=>confirmAction('Excluir tag','A tag será removida dos clientes associados.',async()=>{
    await rows(table('tags').delete().eq('organization_id',ctx.org.id).eq('id',tag.id).select('id').single())
@@ -124,6 +137,7 @@ export function bindSettings(ctx,{fields,tags,owner}) {
  bindForm(document.querySelector('#password-form'),async data=>{
   if(data.get('password')!==data.get('confirmation')) throw new Error('As senhas precisam ser iguais.')
   await rows(supabase.auth.signInWithPassword({email:ctx.session.user.email,password:data.get('current')}))
+  if(!await rpc('register_session',{}))throw Error('Entre na conta novamente para atualizar a senha.')
   await rows(supabase.auth.updateUser({password:data.get('password')}))
   document.querySelector('#password-form')?.reset()
   toast('Senha atualizada.')
@@ -135,4 +149,94 @@ export function bindSettings(ctx,{fields,tags,owner}) {
   toast('Conta excluída.')
   ctx.go('/')
  },true)
+}
+
+// Uma chave por confirmação. Repetir a tentativa mantém a mesma intenção de pagamento.
+function bindCheckout(ctx){
+ for(const control of document.querySelectorAll('[data-checkout]')){
+  control.onclick=()=>{
+   const plan=plans.find(p=>p.id===control.dataset.checkout)
+   if(!plan)return
+   const key=crypto.randomUUID()
+   const dialog=popup('Assinatura via Pix',`<section class="stack plan-checkout">
+    <h3>${plan.name} · ${price(plan)}/mês</h3>
+    <p>O acesso depende da confirmação do pagamento. A renovação é manual, sem débito automático.</p>
+    <div class="stack" data-invoice></div>
+    <p role="status"></p>
+    <button type="button" class="button primary" data-request>Gerar Pix</button>
+   </section>`)
+   const box=dialog.querySelector('.plan-checkout')
+   const status=box.querySelector('[role=status]')
+   const invoice=box.querySelector('[data-invoice]')
+   const submit=box.querySelector('[data-request]')
+   const controller=new AbortController()
+   dialog.addEventListener('close',()=>{controller.abort();box.remove()},{once:true})
+   let paymentId=''
+   submit.onclick=async()=>{
+    if(submit.disabled)return
+    submit.disabled=true
+    status.textContent=paymentId?'Consultando pagamento…':'Gerando Pix…'
+    try{
+     const {data:{session}}=await supabase.auth.getSession()
+     if(!session||session.user.id!==ctx.session.user.id){status.textContent='Entre na conta novamente.';return}
+     const auth={Authorization:'Bearer '+session.access_token}
+     const response=await fetch(paymentId?'/pagamentos/'+paymentId:'/pagamentos/pix',{
+      ...(paymentId?{headers:auth}:{method:'POST',headers:{...auth,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify({plan:plan.id})}),
+      signal:controller.signal,cache:'no-store',redirect:'error'
+     })
+     const data=await response.json().catch(()=>null)
+     if(!box.isConnected)return
+     if(!response.ok||!data){
+      status.textContent=typeof data?.error==='string'?data.error:'Pix indisponível. Tente novamente mais tarde.'
+      return
+     }
+     if(data.plan!==plan.id||data.amountCents!==plan.cents||data.currency!=='BRL'||!/^[\da-f-]{36}$/i.test(data.id)||!['sandbox','production'].includes(data.mode))throw Error()
+     if(data.mode==='sandbox'){
+      status.textContent='Ambiente de testes. Não faça pagamentos. Nenhuma assinatura será ativada.'
+      submit.hidden=true
+      return
+     }
+     if(data.status==='approved'){
+      invoice.replaceChildren()
+      submit.hidden=true
+      status.textContent='Pix aprovado. Atualizando a assinatura…'
+      try{sessionStorage.removeItem('meucliente.plan')}catch{ /* Preferência opcional. */ }
+      await ctx.refresh()
+      await ctx.reload()
+      if(box.isConnected)status.textContent='Pagamento confirmado. Confira a vigência nas configurações.'
+      return
+     }
+     if(data.status==='creating'){
+      status.textContent='Cobrança em preparação. Tente novamente em instantes.'
+      paymentId=''
+      submit.textContent='Tentar novamente'
+      return
+     }
+     if(!['pending','in_process','authorized'].includes(data.status)||Date.parse(data.expiresAt)<=Date.now()){
+      invoice.replaceChildren()
+      submit.hidden=true
+      status.textContent='Este Pix não pode mais ser pago. Confira sua assinatura antes de gerar outra cobrança.'
+      return
+     }
+     paymentId=data.id
+     submit.textContent='Consultar pagamento'
+     status.textContent='Aguardando confirmação do Pix.'
+     if(data.pix?.copyPaste){
+      invoice.innerHTML='<img alt="QR Code para pagar com Pix"><label>Pix copia e cola<textarea readonly></textarea></label><button type="button" class="button secondary">Copiar código Pix</button>'
+      const image=invoice.querySelector('img')
+      if(data.pix.qrCodeBase64)image.src='data:image/png;base64,'+data.pix.qrCodeBase64
+      else image.remove()
+      const code=invoice.querySelector('textarea')
+      code.value=data.pix.copyPaste
+      invoice.querySelector('button').onclick=async()=>{
+       try{await navigator.clipboard.writeText(code.value);status.textContent='Código Pix copiado.'}
+       catch{code.select();status.textContent='Use a opção Copiar no seu aparelho.'}
+      }
+     }
+    }catch{
+     status.textContent='Não foi possível confirmar a situação. Confira a conexão e tente novamente.'
+    }finally{submit.disabled=false}
+   }
+  }
+ }
 }

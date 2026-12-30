@@ -142,6 +142,12 @@ async function render(focus=false) {
  const {supabase,authPage,bindAuth,pending,onboarding,bindOnboarding,dashboard}=accountPages??{}
  root.classList.toggle('workspace',privatePath&&Boolean(ctx.org))
  let bind
+ if(path==='/cadastro'&&['individual','professional','business'].includes(ctx.query.get('plano'))){
+  sessionStorage.setItem('meucliente.plan',ctx.query.get('plano'))
+ }
+ if(path==='/app'&&ctx.org&&sessionStorage.getItem('meucliente.plan')){
+  return go('/app/configuracoes',{replace:true})
+ }
  if(path==='/') {
   root.innerHTML=landing()
  }
@@ -158,6 +164,10 @@ async function render(focus=false) {
   if(!ctx.org && privatePath) return go('/onboarding',{replace:true})
   if(ctx.org && path==='/onboarding') return go('/app',{replace:true})
   if(path==='/onboarding') {
+   if(ctx.suspended){
+    root.innerHTML='<main id="principal" class="panel"><h1>Acesso à equipe suspenso</h1><p>Peça ao proprietário que verifique a assinatura da empresa.</p><button class="button secondary" data-logout>Sair da conta</button></main>'
+    return
+   }
    root.innerHTML=onboarding(session)
    bind=()=>bindOnboarding(ctx)
   } else {
@@ -176,6 +186,7 @@ async function render(focus=false) {
     moduleReady=true
     if(id!==renderId) return
     let html
+    if(!ctx.crm&&(path==='/app/clientes/novo'||path.endsWith('/editar')))return go('/app/clientes',{replace:true})
     if(path==='/app') html=await dashboard(ctx)
     else if(path==='/app/clientes') { html=await customerPages.customers(ctx); bind=()=>customerPages.bindCustomers(ctx) }
     else if(path==='/app/clientes/novo'||customer?.[2]) {
@@ -208,6 +219,15 @@ async function render(focus=false) {
  footerTarget.insertAdjacentHTML('beforeend',siteFooter())
  revealObserver=observeReveals(root)
  bind?.()
+ if(path==='/app/configuracoes')sessionStorage.removeItem('meucliente.plan')
+ if(privatePath&&ctx.org){
+  if(ctx.org.owner_id!==ctx.session.user.id)root.querySelectorAll('[data-delete-tag],[data-delete-interaction],#delete-customer').forEach(el=>el.remove())
+  if(!ctx.crm)root.querySelectorAll('a[href="/app/clientes/novo"],a[href$="/editar"],a[href*="atendimentos?novo"],[data-new-interaction],[data-edit-interaction],[data-delete-interaction],#archive-customer,#delete-customer').forEach(el=>el.remove())
+  if(!ctx.quotes)root.querySelectorAll('a[href*="/app/orcamentos?new"]').forEach(el=>el.remove())
+  if(!ctx.writable&&path!=='/app/configuracoes'){
+   root.querySelector('.app-content')?.insertAdjacentHTML('afterbegin','<p class="panel">Acesso para consulta. '+link('/app/configuracoes','Escolher ou renovar plano','text-link')+'</p>')
+  }
+ }
  setTheme()
  if(focus) {
   const main=root.querySelector('main')
@@ -248,6 +268,7 @@ root.addEventListener('click',async event=>{
  }
 })
 window.addEventListener('popstate',()=>{
+ if(location.pathname.replace(/\/$/,'')==='/proposta')return
  if(renderedLocation!==locationKey()) {
   document.querySelector('#dialog').close()
   navigate(true)

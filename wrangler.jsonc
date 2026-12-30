@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "meucliente",
+  "main": "server/cloudflare.js",
+  "compatibility_date": "2026-12-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "keep_vars": true,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false }
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/pagamentos", "/pagamentos/*", "/webhooks/*", "/app", "/app/*", "/proposta", "/proposta/*", "/entrar", "/entrar/", "/cadastro", "/cadastro/", "/confirmar", "/confirmar/", "/recuperar", "/recuperar/", "/redefinir", "/redefinir/", "/onboarding", "/onboarding/", "/termos", "/termos/", "/privacidade", "/privacidade/"]
+  }
+}

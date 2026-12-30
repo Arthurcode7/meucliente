@@ -1,0 +1,39 @@
+.plan-cards { display:grid; gap:var(--gap); grid-template-columns:repeat(3,minmax(0,1fr)); max-width:1160px; margin:auto }
+.plan-cards .price-card { margin:0; max-width:none; display:flex; flex-direction:column; padding:clamp(18px,2.2vw,32px) }
+.plan-cards .price-card .price { font-size:clamp(1.7rem,3.2vw,2.5rem) }
+.plan-cards .price-card .button { margin-top:auto; white-space:normal; text-align:center }
+.plan-comparison { margin:24px auto 0; max-width:1160px }
+.plan-comparison summary,.plan-picker summary { cursor:pointer; color:var(--primary-text); font-weight:650; padding-block:12px }
+.plan-comparison summary { width:fit-content; margin:auto }
+.plan-comparison table { margin-top:12px; width:100%; background:var(--surface); border-radius:var(--radius); border-collapse:separate; border-spacing:0; border:1px solid var(--line); font-size:var(--copy) }
+.plan-comparison :is(th,td) { text-align:center; width:21%; padding:14px; border-bottom:1px solid var(--line) }
+.plan-comparison tr:last-child td,.plan-comparison tbody tr:last-child th { border-bottom:0 }
+.plan-comparison th:first-child { text-align:left; width:37% }
+.plan-comparison thead th { color:var(--primary-text) }
+#team-settings,.plan-picker,.plan-settings { grid-column:1/-1; min-width:0 }
+#team-settings:empty { display:none }
+.plan-picker .plan-options { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)) }
+.plan-choice { padding:16px; border-radius:var(--radius); border:1px solid var(--line); display:flex; flex-direction:column; gap:12px; min-width:0 }
+.plan-choice.is-current { border-color:var(--primary-text) }
+.plan-choice .button { margin-top:auto; white-space:normal }
+.plan-choice .pill { align-self:flex-start }
+.plan-checkout img { width:min(250px,100%); margin:auto }
+.plan-checkout textarea { min-height:84px; resize:vertical }
+.plan-checkout [role=status]:empty { display:none }
+@media (max-width:830px) {
+ .plan-cards { grid-template-columns:minmax(0,1fr); max-width:480px }
+ .plan-comparison { max-width:480px }
+ .plan-comparison thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+ .plan-comparison :is(table,tbody,tr) { display:block }
+ .plan-comparison th:first-child { display:block; background:var(--soft); width:100%; padding:10px 14px; border:none }
+ .plan-comparison td { display:grid; grid-template-columns:1fr 1fr; gap:6px; text-align:right; width:100%; padding:10px 14px; font-size:var(--label) }
+ .plan-comparison td::before { content:attr(data-label); color:var(--muted); text-align:left }
+ .plan-comparison td:last-child { border:none }
+}
+#device-settings { grid-column:1/-1; min-width:0 }
+#device-settings:empty,.plan-checkout [data-invoice]:empty { display:none }
+.plan-choice.is-selected { border-color:var(--primary); background:var(--soft) }
+.plan-settings summary,.plan-comparison summary { min-height:44px }
+.plan-settings :is(h3,strong),.plan-checkout h3 { overflow-wrap:anywhere }
+#team-settings .settings-list li { flex-wrap:wrap }
+#team-settings .settings-list li>div { overflow-wrap:anywhere; min-width:0 }

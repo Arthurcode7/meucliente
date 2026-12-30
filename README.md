@@ -1,6 +1,6 @@
 # MeuCliente
 
-CRM em português brasileiro para pequenos negócios. O MeuCliente reúne cadastro de clientes, campos personalizados, tags, atendimentos e exportação em CSV. O plano Básico tem preço previsto de R$ 9,90/mês e limite inicial de 300 clientes ativos por empresa. A cobrança ainda não está disponível.
+CRM em português brasileiro para pequenos negócios. [Planos mensais](docs/planos.md) Individual (R$ 9,90), Profissional (R$ 14,90) e Empresarial (R$ 19,90). Consulte as [condições de publicação](docs/publicacao-2.md) antes de ativar a cobrança.
 
 ## Instalação como aplicativo
 
@@ -98,11 +98,17 @@ MEUCLIENTE_TEST_SUPABASE=1 npm run test:e2e
 
 Esse cenário usa exclusivamente a API local em `127.0.0.1:54321`, gera um endereço fictício e acessa o Mailpit em `127.0.0.1:54324`. Se a máquina já tem Chromium, é possível definir `MEUCLIENTE_CHROMIUM=/caminho/para/chromium` para usar essa instalação.
 
-### Resultado da validação desta entrega
+### Testes da versão 2.0
 
-O lint, o build, seis testes unitários, sete cenários SQL e seis testes de navegador passaram. Os testes públicos cobriram larguras de 320, 390, 768 e 1440 px, navegação por teclado, persistência do tema e a proteção da entrada no CRM. O cenário que usa Auth, PostgREST e Mailpit ficou pendente porque o daemon Docker do ambiente esgotou o espaço ao instalar a imagem PostgreSQL do Supabase.
+O cadastro de novas empresas começa inativo. Para a suíte completa, utilize exclusivamente um PostgreSQL descartável chamado `qa_v2` com Auth local. Depois das migrações aplique `supabase/tests/local-plans.sql` somente nesse banco. Essa fixture habilita empresas fictícias e nunca deve ser publicada. O fluxo de orçamentos exige também o backend local configurado conforme [orçamentos](docs/orcamentos.md).
 
-## Preparação para Vercel
+Para incluir o cenário de 300 clientes use `ENV=staging TEST_ACCOUNT=true MEUCLIENTE_TEST_SUPABASE=1 npm run test:e2e`. Para testar capacidade sem serviços externos use `node tests/capacity.mjs`. Veja [resultados e pendências](docs/entrega-2.md).
+
+## Hospedagem na Cloudflare
+
+O comando `npm run build:cloudflare` valida o build e o empacotamento do Worker. Consulte o [guia da Cloudflare](docs/cloudflare.md) para verificar o que está publicado e o [roteiro da versão 2.0](docs/publicacao-2.md) para preparar banco, Auth, orçamentos e Pix.
+
+## Fallback na Vercel
 
 1. Após autorização de publicação, importe o repositório GitHub na Vercel. Use **Vite**, comando `npm run build` e saída `dist`.
 2. Defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` para cada ambiente e inclua suas origens no Supabase Auth. Crie novo build sempre que trocar essas variáveis.
@@ -112,7 +118,7 @@ O lint, o build, seis testes unitários, sete cenários SQL e seis testes de nav
 ## Limitações e próximos passos
 
 - O dashboard calcula novos clientes pelo relógio local e clientes atendidos nos últimos 30 dias pelo calendário do banco. O histórico recente de atividades reúne cadastros de clientes e registros de atendimentos.
-- O plano tem um único nível. A base admite papéis de responsável e colaborador, sem interface para gerenciar equipes ou trocar de empresa.
+- A versão 2.0 inclui os planos Individual (R$ 9,90), Profissional (R$ 14,90) e Empresarial (R$ 19,90), com permissões por equipe. A disponibilidade em produção depende da homologação descrita acima.
 - A busca prioriza simplicidade em volumes pequenos. Para bases grandes, avalie índices de busca textual, paginação por cursor e exportação em lotes. A exportação atual gera um arquivo em memória e inclui todos os clientes da empresa, inclusive arquivados.
 - A exclusão é aplicada ao banco operacional. Políticas de retenção de backups, contato do operador e procedimento de atendimento a titulares precisam ser definidos antes do lançamento.
 - Aviso de privacidade e termos de uso são modelos iniciais. Evite armazenar documentos pessoais, informações médicas ou outros dados sensíveis nos campos personalizados.

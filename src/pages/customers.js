@@ -141,7 +141,8 @@ export async function customerProfile(ctx,id) {
 }
 export function bindCustomerProfile(ctx,{customer,history}) {
  const box=document.querySelector('#quote-history')
- import('../quotes/page.js').then(mod=>mod.historyFor(ctx,box,customer.id)).catch(()=>{box.textContent='Use Ver histórico para tentar novamente.'})
+ if(!ctx.quotes&&ctx.org.owner_id!==ctx.session.user.id)box.closest('section').remove()
+ else import('../quotes/page.js').then(mod=>mod.historyFor(ctx,box,customer.id)).catch(()=>{box.textContent='Use Ver histórico para tentar novamente.'})
  bindHistory(ctx,history,customer)
  const {id,status}=customer
  document.querySelector('#archive-customer').onclick=async event=>{

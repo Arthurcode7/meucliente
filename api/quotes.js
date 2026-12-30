@@ -78,6 +78,24 @@ function unpack(q){
  delete q.files
  return q
 }
+// Contrato de leitura comercial. Novos atributos internos não entram automaticamente.
+function commercial(q){
+ const pick=(obj,keys)=>Object.fromEntries(keys.split(' ').filter(k=>Object.hasOwn(obj,k)).map(k=>[k,obj[k]]))
+ const d=q.doc
+ const out=pick(q,'number version issued valid total state fingerprint')
+ out.doc={
+  ...pick(d,'simple title issued valid start end category professional description notes model terms agreement conditions method due companySign'),
+  client:pick(d.client,'name'),
+  company:pick(d.company,'name legal owner phone whats email'),
+  details:d.details.map(x=>pick(x,'label value')),
+  items:d.items.map(x=>pick(x,'name description qty unit category price')),
+  money:pick(d.money,'gross discount fee deposit total balance installments lines groups'),
+  photos:d.photos.filter(x=>x.show).map(x=>pick(x,'show caption data'))
+ }
+ if(q.decision)out.decision=pick(q.decision,'id time name consent strokes hash reason')
+ if(q.staff)Object.assign(out,pick(q,'staff id revision expires archived'),{events:[]})
+ return out
+}
 const errors={
  denied:[403,'Sem permissão para esta empresa.'],invalid:[422,'Confira os campos, a validade e a situação do orçamento.'],
  rate:[429,'Muitas tentativas. Aguarde um minuto.'],gone:[410,'Orçamento ou link indisponível, revogado ou vencido.'],
@@ -106,12 +124,17 @@ export async function handle(req,res,env,client){
    const jwt=req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]
    const user=jwt&&(await admin.auth.getUser(jwt)).data.user
    if(!user)return fail(401,'Entre na conta novamente.')
+   const scoped=client||createClient(env.VITE_SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{
+    global:{headers:{Authorization:'Bearer '+jwt}},auth:{persistSession:false,autoRefreshToken:false}
+   })
+   if((await scoped.rpc('session_allowed')).data!==true)return fail(401,'Sessão encerrada. Entre novamente.')
    org=id.parse(body.org);actor_id=user.id
   }
   const p=schemas[a].parse(body)
   if(remote){
-   p.hash=sha(fingerprint.parse(body.token))
-   p.bucket=sha(req.headers['x-vercel-forwarded-for']||req.socket.remoteAddress||'unknown')
+   if(!fingerprint.safeParse(body.token).success)return fail(...errors.gone)
+   p.hash=sha(body.token)
+   p.bucket=sha(req.headers['x-vercel-forwarded-for']||req.socket?.remoteAddress||'unknown')
   }
   const canMail=Boolean(env.RESEND_API_KEY&&env.QUOTE_EMAIL_FROM&&/^https:\/\/[a-z0-9.-]+$/i.test(env.AUTH_EMAIL_APP_ORIGIN))
   if(a==='notify'){
@@ -156,15 +179,17 @@ export async function handle(req,res,env,client){
    return send(200,{accepted:true})
   }
   if(a==='save')result.digests=p.doc.photos.map(x=>x.digest)
+  if(remote)return send(200,commercial(result))
+  if(result.staff)return send(200,{...commercial(result),token})
   send(200,{...result,token,canMail:a==='share'&&canMail})
  }catch(err){
   if(err instanceof SyntaxError||err instanceof z.ZodError)return fail(422,'Revise os dados, limites de texto, assinatura e fotos.')
   fail(503,'Orçamentos indisponíveis. Confira a conexão e a configuração do servidor.')
  }
 }
-export default async function quotes(req,res){
- const {SUPABASE_SERVICE_ROLE_KEY,VITE_SUPABASE_URL}=process.env
- if(SUPABASE_SERVICE_ROLE_KEY||!VITE_SUPABASE_URL)return handle(req,res,process.env)
+export default async function quotes(req,res,env=process.env){
+ const {SUPABASE_SERVICE_ROLE_KEY,VITE_SUPABASE_URL}=env
+ if(SUPABASE_SERVICE_ROLE_KEY||!VITE_SUPABASE_URL)return handle(req,res,env)
  res.setHeader('Cache-Control','private, no-store')
  res.setHeader('Content-Type','application/json')
  const fail=(status,error)=>{res.statusCode=status;res.end(JSON.stringify({error}))}
