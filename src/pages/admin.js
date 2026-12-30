@@ -9,7 +9,7 @@ const sections={dashboard:'Visão geral',companies:'Oficinas',payments:'Pagament
 const paths={dashboard:'',companies:'/oficinas',payments:'/pagamentos',alerts:'/alertas',audit:'/auditoria'}
 const states={test:'Em teste',paid:'Pago',manual:'Liberado manualmente',pending:'Pendente',grace:'Em tolerância',blocked:'Bloqueada',cancelled:'Cancelada',scheduled:'Exclusão agendada',deleted:'Excluída logicamente'}
 const paymentStates={paid:'Pago',pending:'Pendente',expired:'Expirado',cancelled:'Recusado ou cancelado',refunded:'Estornado'}
-const labels={note:'Salvar observação',extend:'Estender vencimento',release:'Liberar acesso por um mês',block:'Bloquear oficina',unblock:'Desbloquear oficina',plan:'Mudar plano',cancel:'Cancelar assinatura',schedule:'Agendar exclusão',unschedule:'Cancelar exclusão agendada',delete:'Confirmar exclusão lógica',restore:'Restaurar oficina'}
+const labels={note:'Salvar observação',extend:'Liberar dias sem cobrança',release:'Liberar acesso por um mês',block:'Bloquear oficina',unblock:'Desbloquear oficina',plan:'Mudar plano',cancel:'Cancelar assinatura',schedule:'Agendar exclusão',unschedule:'Cancelar exclusão agendada',delete:'Confirmar exclusão lógica',restore:'Restaurar oficina'}
 const planOptions=plans.map(p=>[p.id,p.name])
 const plan=id=>plans.find(p=>p.id===id)?.name??(id==='basic'?'Individual (anterior)':'—')
 const brl=c=>c==null?'—':money(c/100)
@@ -107,26 +107,44 @@ function confirm(ctx,d,action){
  const c=d.company
  const days=['extend','schedule'].includes(action)
  const change=['plan','release'].includes(action)
- const explanation={release:'Libera acesso manual sem confirmar recebimento nem alterar o Pix. Remove bloqueios e agendamentos de exclusão.',extend:'O prazo começa hoje ou no vencimento futuro. Remove bloqueios e agendamentos de exclusão.',delete:'A oficina ficará inativa. Os dados serão preservados.',cancel:'O acesso será cancelado e os dados serão mantidos.',schedule:'Bloqueia o acesso agora. A exclusão lógica ainda exigirá confirmação.',plan:'A mudança não registra recebimento.',unblock:'Se o prazo já acabou, use Estender vencimento para conceder novos dias.'}
+ const explanation={release:'Libera acesso manual sem confirmar recebimento nem alterar o Pix. Remove bloqueios e agendamentos de exclusão.',extend:'Os dias são somados ao prazo restante ou começam agora, sem registrar pagamento. A liberação remove bloqueios e agendamentos de exclusão. Após o vencimento, há 3 dias de tolerância.',delete:'A oficina ficará inativa. Os dados serão preservados.',cancel:'O acesso será cancelado e os dados serão mantidos.',schedule:'Bloqueia o acesso agora. A exclusão lógica ainda exigirá confirmação.',plan:'A mudança não registra recebimento.',unblock:'Se o prazo já acabou, use Liberar dias sem cobrança para conceder novos dias.'}
  const form=`<form class="stack" autocomplete="off"><p><strong>${e(c.name)}</strong> · ${e(plan(c.plan))} · ${e(states[c.status])}</p>
  ${explanation[action]?'<p>'+explanation[action]+'</p>':''}
  ${change?select('Plano','plan',planOptions,c.plan==='basic'?'individual':c.plan,true):''}
- ${days?'<label>Quantidade de dias<input name="days" type="number" min="1" max="3650" required></label>':''}
+ ${action==='extend'?`<div class="actions">${[1,3,7,30].map(n=>`<button class="button secondary" type="button" data-days="${n}">${n} ${n===1?'dia':'dias'}</button>`).join('')}</div>`:''}
+ ${days?'<label>Quantidade de dias<input name="days" inputmode="numeric" type="number" min="1" max="3650" required></label>':''}
  ${action==='note'?area('Observação privada','note',d.note||'',2000):input('Motivo','reason','',{required:true,max:400})}
  ${action==='delete'?input('Digite EXCLUIR para confirmar','confirmation','',{required:true}):''}
  ${formError}${button('Confirmar','button '+(['block','delete','cancel','schedule'].includes(action)?'danger':'primary'),'','type="submit"')}</form>`
- popup(labels[action],form,async data=>{
+ const dialog=popup(labels[action],form,async data=>{
   if(action==='delete'&&data.get('confirmation')!=='EXCLUIR')throw Error('Digite EXCLUIR para confirmar.')
   data.delete('confirmation')
   const payload=Object.fromEntries(data)
   if(action==='delete')payload.confirm='EXCLUIR'
   if(days)payload.days=Number(payload.days)
   if(action!=='note'&&!payload.reason.trim())throw Error('Informe um motivo.')
-  await rpc('admin_action',{org:c.id,action,payload})
+  const result=await rpc('admin_action',{org:c.id,action,payload})
   closePopup()
-  toast('Alteração registrada.')
+  toast(action==='extend'?'Novo vencimento em '+day(result.due,true):'Alteração registrada.')
   await ctx.reload()
  })
+ if(action==='extend'){
+  const field=dialog.querySelector('[name=days]')
+  const preview=document.createElement('output')
+  preview.setAttribute('aria-live','polite')
+  field.parentElement.after(preview)
+  const refresh=()=>{
+   const start=Math.max(Date.now(),Date.parse(c.due)||0)
+   preview.textContent=field.validity.valid?'Vencimento previsto em '+day(new Date(start+field.valueAsNumber*86400000).toISOString(),true):''
+  }
+  field.oninput=refresh
+  for(const option of dialog.querySelectorAll('[data-days]')){
+   option.onclick=()=>{
+    field.value=option.dataset.days
+    refresh()
+   }
+  }
+ }
 }
 function filters(section){
  const org=section==='companies'
