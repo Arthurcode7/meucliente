@@ -25,6 +25,17 @@ export async function request(a,data={},ctx){
  }
  const r=await fetch('/api/quotes',{method:'POST',headers,body:JSON.stringify({...data,a,org:ctx?.org.id})})
  const result=await r.json().catch(()=>({error:'Resposta indisponível. Confira a conexão.'}))
+ if(ctx&&r.status===409&&result.error?.startsWith('Limite mensal')){
+  const {usageFor,usagePanel}=await import('./usage.js')
+  const host=document.querySelector('#quotes')
+  const current=await usageFor(ctx).catch(()=>null)
+  if(current&&host?.isConnected){
+   const notice=host.querySelector('[data-quota-alert]')||document.createElement('div')
+   notice.dataset.quotaAlert=''
+   notice.innerHTML=usagePanel(current,true)
+   host.prepend(notice)
+  }
+ }
  if(!r.ok||result.error)throw Object.assign(Error(result.error),{status:r.status})
  return result
 }

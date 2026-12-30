@@ -97,6 +97,10 @@ function commercial(q){
  return out
 }
 const errors={
+ quota_quotes:[409,'Limite mensal de orçamentos atingido.'],
+ quota_links:[409,'Limite mensal de links de aprovação atingido.'],
+ quota_photos:[422,'Limite de fotos do plano atingido.'],
+ quota_costs:[403,'Custos e lucro estão disponíveis a partir do plano Profissional.'],
  denied:[403,'Sem permissão para esta empresa.'],invalid:[422,'Confira os campos, a validade e a situação do orçamento.'],
  rate:[429,'Muitas tentativas. Aguarde um minuto.'],gone:[410,'Orçamento ou link indisponível, revogado ou vencido.'],
  conflict:[409,'Outra alteração foi registrada. Reabra o orçamento antes de continuar.']}

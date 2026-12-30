@@ -1,11 +1,12 @@
 import {input,select,area,popup,closePopup,toast,icon} from '../components/ui.js'
 import {escape as e,formatDate} from '../utils/data.js'
-import {models,fields,calculate,decimal,brl,item,photoLimit,payment} from './model.js'
+import {models,fields,calculate,decimal,brl,item,payment} from './model.js'
 import {btn,request,listen,pdfAction,documents,jpg,shareFile} from './view.js'
 import {findCustomers,assign,share} from './page.js'
 import {blankCosts,estimate,reprice} from './pricing.js'
 import {costsPanel,showEstimate} from './costs.js'
 import {sync} from './sync.js'
+import {fullLinks} from './usage.js'
 
 function update(obj,target){
  const parts=target.name.split('.'),last=parts.pop()
@@ -39,10 +40,10 @@ function service(x,i){
  <div><strong data-line="${i}"></strong><button class="icon-button" type="button" data-do="remove:${i}" aria-label="Remover serviço ${i+1}">${icon('trash-2',17)}</button></div>
  ${x.description||x.discount?`<small>${e(x.description)} ${x.discount?'Desconto '+e(x.discount+' '+x.kind):''}</small>`:''}</div>`
 }
-function photos(d){
+function photos(d,photoLimit){
  const picker=(label,name,attr,symbol)=>`<label class="button secondary q-file">${icon(symbol,18)}${label}<input type="file" accept="image/jpeg,image/png,image/webp" name="${name}" ${attr}></label>`
  return `<div class="actions">${d.photos.length<photoLimit?picker('Tirar foto','camera','capture="environment"','camera')+picker('Adicionar da galeria','gallery','multiple','image'):''}
- <small>${d.photos.length} de ${photoLimit} · Opcional</small></div>
+ <small>${d.photos.length>photoLimit?`${d.photos.length} fotos preservadas · Limite atual de ${photoLimit}`:`${d.photos.length} de ${photoLimit} · Opcional`}</small></div>
  <div class="q-photos">${d.photos.map((x,i)=>`<div class="q-photo">
  <button type="button" data-do="zoom:${i}"><img src="${jpg(x.data)}" loading="lazy" alt="Ampliar foto ${i+1}"></button>
  ${input('Legenda','photos.'+i+'.caption',x.caption,{max:500})}
@@ -53,6 +54,7 @@ function optional(d){
  return d.details.length?`<details ${d.details.some(x=>x.value)?'open':''}><summary>${e(d.details.map(x=>x.label).join(' e '))} (opcional)</summary><div class="form-grid">${d.details.map((x,i)=>input(e(x.label),'details.'+i+'.value',x.value,{max:500})).join('')}</div></details>`:''
 }
 export function editor(ctx,q,secret){
+ const {photoLimit,costs}=ctx.usage
  const root=document.querySelector('#q-work'),d=q.doc,initialValidity=d.valid||d.issued
  let busy=false
  root.innerHTML=`<div class="q-strip"><div><h1>${q.number||'Novo orçamento'}</h1><small role="status">${q.number?'Rascunho · v'+q.version:'Rascunho'}</small></div>
@@ -83,8 +85,8 @@ export function editor(ctx,q,secret){
   section(2,'Serviços e valores',`<div id="q-items">${d.items.map(service).join('')}</div>
   <div>${btn('add','Adicionar serviço',false,'plus')}</div>
   <details ${d.discount?'open':''}><summary>Aplicar desconto</summary><div class="form-grid">
-  ${money('Desconto','discount',d.discount)}${select('Tipo','kind',[['R$','Reais (R$)'],['%','Porcentagem (%)']],d.kind)}</div></details>${costsPanel(q.costs||undefined,d.simple)}<p role="alert" id="q-error"></p>`)+
-  section(3,'Fotografias',`<div id="q-gallery">${photos(d)}</div>`)+
+  ${money('Desconto','discount',d.discount)}${select('Tipo','kind',[['R$','Reais (R$)'],['%','Porcentagem (%)']],d.kind)}</div></details>${costs?costsPanel(q.costs||undefined,d.simple):''}<p role="alert" id="q-error"></p>`)+
+  section(3,'Fotografias',`<div id="q-gallery">${photos(d,photoLimit)}</div>`)+
   section(4,'Condições do orçamento',`<details id="q-conditions"><summary>Validade, pagamento e observações</summary><div class="form-grid">
   ${input('Válido até','valid',d.valid,{type:'date'})}
   ${input('Condições de pagamento','conditions',d.conditions,{placeholder:'Ex. 50% de entrada e o restante na entrega',max:500})}</div>
@@ -94,7 +96,7 @@ export function editor(ctx,q,secret){
   section(5,'Assinatura e finalização',`<p>Salve sem assinatura ou apresente ao cliente para leitura e assinatura.</p>
   <details ${!d.company.name?'open':''}><summary>Emitente · ${e(d.company.name||'Completar nome')}</summary>${input('Profissional ou estabelecimento','company.name',d.company.name,{max:500})}<small>Emissão em ${formatDate(d.issued)}</small></details>
   <div class="actions">${btn('issue','Salvar orçamento',true,'check')}${documents}</div>
-  <div class="actions">${ctx.links?btn('local','Assinar presencialmente',false,'pen-line'):''}${btn('draft','Gerenciar rascunho')}</div>`)
+  <div class="actions">${ctx.links&&!fullLinks(ctx.usage)?btn('local','Assinar presencialmente',false,'pen-line'):''}${btn('draft','Gerenciar rascunho')}</div>`)
   amount()
  }
  function mark(){
@@ -160,7 +162,7 @@ export function editor(ctx,q,secret){
   try{
    if(d.photos.length+t.files.length>photoLimit)throw Error('Limite de '+photoLimit+' fotos.')
    for(const file of t.files){d.photos.push({data:await compress(file),show:false,caption:''});mark()}
-  }catch(error){toast(error.message)}finally{el('#q-gallery').inert=false;el('#q-gallery').innerHTML=photos(d);busy=false}
+  }catch(error){toast(error.message)}finally{el('#q-gallery').inert=false;el('#q-gallery').innerHTML=photos(d,photoLimit);busy=false}
  }
  listen(root,async key=>{
   if(busy)throw Error('Aguarde a operação atual.')
@@ -177,7 +179,7 @@ export function editor(ctx,q,secret){
   if(a==='new')return register()
   if(a==='unlink'){q.customer=null;d.client={};render();mark();return}
   if(a==='zoom')return popup('Fotografia',`<img src="${jpg(d.photos[i].data)}" alt="${e(d.photos[i].caption||'Fotografia')}">`)
-  if(a==='drop'){d.photos.splice(i,1);el('#q-gallery').innerHTML=photos(d);mark();return}
+  if(a==='drop'){d.photos.splice(i,1);el('#q-gallery').innerHTML=photos(d,photoLimit);mark();return}
   if(['add','remove'].includes(a)){
    if(a==='add'){
     if(d.items.length>=100)throw Error('Limite de 100 serviços.')
@@ -207,7 +209,7 @@ export function editor(ctx,q,secret){
    await ctx.go(path,{replace:true})
    if(a==='local'){
     const updated=await request('share',{id:q.id,revision:issued.revision},ctx)
-    await ctx.reload();share(ctx,updated,true)
+    await share(ctx,updated,true)
    }else toast('Orçamento salvo. Pendente de aprovação.')
   }finally{busy=false;root.inert=false}
  })

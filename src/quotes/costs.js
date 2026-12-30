@@ -20,6 +20,7 @@ export function costsPanel(c=blankCosts(),editable=true){
 }
 export function showEstimate(el,c,charged){
  const button=el('[data-do=suggest]'),out=el('#q-estimate')
+ if(!out)return
  if(button)button.disabled=true
  try{
   const r=estimate(c||blankCosts(),charged)
