@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto'
+import {execFileSync} from 'node:child_process'
 import {test,expect} from '@playwright/test'
 import {fresh,states} from '../src/quotes/model.js'
 
@@ -94,6 +95,57 @@ test('Orçamentos | somente uma decisão concorrente e invalidação da versão 
   await page.getByRole('button',{name:'Confirmar exclusão',exact:true}).click()
   await expect(page).toHaveURL('/')
  }
+})
+
+test('Administração | conta comum, autorização, exportação e revogação',async({browser,page,request,baseURL},info)=>{
+ test.skip(process.env.TEST_ACCOUNT!=='true'||process.env.ENV!=='staging'||process.env.VITE_SUPABASE_URL!==auth||baseURL!==origin||!process.env.QA_ADMIN_DB,'Exige banco descartável local')
+ test.setTimeout(75000)
+ const email='qa-admin-'+randomUUID()+'@example.test'
+ const db=query=>execFileSync('psql',['-X','-h','127.0.0.1','-v','ON_ERROR_STOP=1','-d',process.env.QA_ADMIN_DB,'-c',query])
+ await signup(page,request,email)
+ const checked=page.waitForRequest(r=>r.url().endsWith('/rpc/is_super_admin')&&r.method()==='POST')
+ await page.goto('/app/admin')
+ const {authorization,apikey}=(await checked).headers()
+ await expect(page.getByText('Acesso restrito ao administrador do MeuCliente.')).toBeVisible()
+ const call=(section,filters={})=>request.post(auth+'/rest/v1/rpc/admin_read',{headers:{authorization,apikey},data:{section,filters}})
+ for(const section of ['dashboard','export','payments','audit'])expect((await call(section)).status()).toBe(403)
+ const id="(select id from auth.users where email='"+email+"')"
+ db('insert into public.platform_admins(user_id) values('+id+')')
+ try{
+  for(const width of [360,1440]){
+   await page.setViewportSize({width,height:850})
+   for(const route of ['','/oficinas','/pagamentos','/alertas','/auditoria']){
+    await page.goto('/app/admin'+route)
+    await expect(page.locator('#mc-admin')).toBeVisible()
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+    if(!route)await page.screenshot({path:info.outputPath('admin-'+width+'.png')})
+    if(route==='/oficinas'){
+     const download=page.waitForEvent('download')
+     page.on('dialog',dialog=>dialog.accept())
+     await page.locator('[data-csv]').click()
+     expect((await download).suggestedFilename()).toMatch(/\.csv$/)
+     page.removeAllListeners('dialog')
+    }
+   }
+  }
+  const shop=await browser.newPage({baseURL})
+  try{
+   const mail='qa-office-'+randomUUID()+'@example.test'
+   await signup(shop,request,mail)
+   const result=await (await call('companies',{q:mail})).json()
+   expect(result.total).toBe(1)
+   await page.goto('/app/admin/oficinas/'+result.rows[0].id)
+   for(const action of ['block','unblock']){
+    await page.locator('[data-action="'+action+'"]').click()
+    await page.locator('#dialog [name=reason]').fill('Validação local')
+    await page.locator('#dialog').getByRole('button',{name:'Confirmar',exact:true}).click()
+    await expect(page.locator('#dialog')).not.toBeVisible()
+    await shop.goto('/app')
+    await expect(shop.locator(action==='block'?'#access-limit [data-checkout]':'.metrics')).toBeVisible()
+   }
+  }finally{await shop.close()}
+ }finally{db('delete from public.platform_admins where user_id='+id)}
+ expect((await call('dashboard')).status()).toBe(403)
 })
 
 test('Equipe | vagas concorrentes, ingresso e remoção',async({browser,page,request,baseURL})=>{
