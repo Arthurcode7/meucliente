@@ -1,0 +1,42 @@
+#mc-admin { container-type:inline-size; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
+#mc-admin nav { display:flex; flex-wrap:wrap; gap:5px; padding:5px; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius) }
+#mc-admin nav a { min-height:44px; flex:1 1 105px; display:grid; place-items:center; color:var(--muted); border-radius:var(--control-radius); font-size:var(--label); font-weight:680 }
+#mc-admin nav :is(a:hover,a[aria-current]) { background:var(--soft); color:var(--primary-text) }
+#mc-admin .page-heading { margin:0 }
+#mc-admin :is(.ma-filter,.ma-pair,.ma-metrics,.ma-facts) { display:grid; gap:var(--gap); grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)) }
+#mc-admin .ma-filter { padding:var(--inset); align-items:end }
+#mc-admin .ma-filter .actions { grid-column:1/-1 }
+#mc-admin .ma-pair { grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)) }
+#mc-admin .ma-metrics { grid-template-columns:repeat(auto-fit,minmax(min(44%,160px),1fr)) }
+#mc-admin .ma-metrics>div { display:grid; gap:8px; padding:var(--inset); align-content:space-between }
+#mc-admin .ma-metrics strong { font:800 1.8rem/1.1 var(--heading-font); color:var(--primary-text) }
+#mc-admin :is(small,dt,.ma-metrics span,td>span) { display:block; color:var(--muted); font-size:var(--caption); font-weight:550 }
+#mc-admin dd { font-size:var(--copy); font-weight:650 }
+#mc-admin :is(.ma-list,.ma-chart) { margin:0; padding:0; list-style:none }
+#mc-admin .ma-chart li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; font-size:var(--caption); padding-block:6px }
+#mc-admin meter { width:100%; height:16px; min-width:0; accent-color:var(--primary) }
+#mc-admin meter::-webkit-meter-optimum-value { background:var(--primary) }
+#mc-admin .ma-list li { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding-block:10px }
+#mc-admin .ma-list li+li { border-top:1px solid var(--line) }
+#mc-admin .ma-table { table-layout:fixed; width:100%; font-size:var(--label); text-align:left; border-collapse:collapse; background:var(--surface) }
+#mc-admin .ma-table :is(td,th) { padding:14px 10px; border-bottom:1px solid var(--line); vertical-align:top }
+#mc-admin th { font-size:var(--caption); background:var(--soft); color:var(--primary-text) }
+#mc-admin td>span { display:none }
+#mc-admin td summary { font-weight:650; cursor:pointer; color:var(--primary-text) }
+#mc-admin td .ma-facts { gap:7px; grid-template-columns:1fr; margin-block:8px }
+#mc-admin .pill:is([data-admin-state=paid]) { --status-ink:var(--success) }
+#mc-admin .pill:is([data-admin-state=test],[data-admin-state=manual]) { --status-ink:var(--info) }
+#mc-admin .pill:is([data-admin-state=pending],[data-admin-state=grace]) { --status-ink:var(--attention) }
+#mc-admin .pill:is([data-admin-state=blocked],[data-admin-state=expired],[data-admin-state=deleted]) { --status-ink:var(--danger) }
+#mc-admin .pill[data-admin-state=scheduled] { --status-ink:var(--primary-text) }
+@container (max-width:760px) {
+ #mc-admin .ma-table { display:block; background:transparent }
+ #mc-admin .ma-table thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+ #mc-admin .ma-table tbody { display:grid; gap:12px; grid-template-columns:minmax(0,1fr) }
+ #mc-admin .ma-table tr { display:grid; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:5px 12px }
+ #mc-admin .ma-table td { display:grid; grid-template-columns:minmax(75px,30%) minmax(0,1fr); gap:10px; align-items:baseline; padding:10px 0 }
+ #mc-admin .ma-table td:last-child { border:0 }
+ #mc-admin .ma-table td>span { display:block }
+ #mc-admin .ma-table summary,#mc-admin .ma-table a { display:block; padding-block:10px }
+ #mc-admin .actions .button { flex:auto; min-width:0; white-space:normal }
+}

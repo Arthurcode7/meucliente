@@ -171,7 +171,7 @@ test('Pix em PostgreSQL descartável: isolamento, renovação, conciliação e e
   const db=new PGlite()
   t.after(()=>db.close())
   await db.exec(await readFile(new URL('../supabase/tests/auth-fixture.sql',import.meta.url),'utf8'))
-  await db.exec('create role service_role bypassrls')
+  await db.exec('create role service_role bypassrls; alter table auth.users add column email text')
   const dir=new URL('../supabase/migrations/',import.meta.url)
   for(const file of (await readdir(dir)).filter(f=>f.endsWith('.sql')).sort()){
     await db.exec(await readFile(new URL(file,dir),'utf8'))

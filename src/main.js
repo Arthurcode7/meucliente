@@ -117,6 +117,7 @@ function shell(ctx,path) {
 }
 // O título identifica a tela sem gravar nomes de pessoas no histórico.
 function pageTitle(path) {
+ if(path.startsWith('/app/admin'))return 'Administração · MeuCliente'
  if(path==='/') return homeTitle
  const customer=path.match(customerRoute)
  const label=path==='/app/clientes/novo'?'Novo cliente':
@@ -177,8 +178,20 @@ async function render(focus=false) {
    const customer=path.match(customerRoute)
    let page
    let moduleReady=false
+   const adminRoute=/^\/app\/admin(?:\/|$)/.test(path)
    try {
-    if(path==='/app/clientes'||path==='/app/clientes/novo'||customer) {
+    const {rows}=accountPages
+    const access=adminRoute?null:await rows(supabase.rpc('access_state',{org:ctx.org.id}))
+    if(id!==renderId)return
+    const locked=['blocked','scheduled','cancelled','deleted'].includes(access?.status)
+    if(adminRoute){
+     if(await rows(supabase.rpc('is_super_admin'))!==true){
+      main.innerHTML=problem('Acesso restrito ao administrador do MeuCliente.')
+      return
+     }
+     page=await import('./pages/admin.js')
+    }else if(locked)page=await import('./pages/settings.js')
+    else if(path==='/app/clientes'||path==='/app/clientes/novo'||customer) {
      customerPages??=await import('./pages/customers.js')
     } else if(path==='/app/atendimentos') page=await import('./pages/interactions.js')
     else if(path==='/app/orcamentos') page=await import('./quotes/page.js')
@@ -186,8 +199,13 @@ async function render(focus=false) {
     moduleReady=true
     if(id!==renderId) return
     let html
-    if(!ctx.crm&&(path==='/app/clientes/novo'||path.endsWith('/editar')))return go('/app/clientes',{replace:true})
-    if(path==='/app') html=await dashboard(ctx)
+    if(adminRoute||locked){
+     const result=adminRoute?await page.admin(ctx,path):await page.restricted(ctx,access)
+     html=result.html
+     bind=result.bind
+    }
+    else if(!ctx.crm&&(path==='/app/clientes/novo'||path.endsWith('/editar')))return go('/app/clientes',{replace:true})
+    else if(path==='/app') html=await dashboard(ctx)
     else if(path==='/app/clientes') { html=await customerPages.customers(ctx); bind=()=>customerPages.bindCustomers(ctx) }
     else if(path==='/app/clientes/novo'||customer?.[2]) {
      const customerId=customer?.[1]??null
@@ -207,7 +225,8 @@ async function render(focus=false) {
      html=result.html;bind=()=>page.bindSettings(ctx,result)
     } else html=notFound('/app')
     if(id!==renderId) return
-    main.innerHTML=html
+    const warning=access?.status==='grace'?'<p class="panel" role="alert">Sua mensalidade venceu. Você tem 3 dias após o vencimento para renovar antes do bloqueio. '+link('/app/configuracoes?planos=1','Renovar plano','text-link')+'</p>':''
+    main.innerHTML=warning+html
    } catch(error) {
     if(id!==renderId) return
     main.innerHTML=moduleReady?problem(error.message):moduleProblem()
@@ -224,7 +243,7 @@ async function render(focus=false) {
   if(ctx.org.owner_id!==ctx.session.user.id)root.querySelectorAll('[data-delete-tag],[data-delete-interaction],#delete-customer').forEach(el=>el.remove())
   if(!ctx.crm)root.querySelectorAll('a[href="/app/clientes/novo"],a[href$="/editar"],a[href*="atendimentos?novo"],[data-new-interaction],[data-edit-interaction],[data-delete-interaction],#archive-customer,#delete-customer').forEach(el=>el.remove())
   if(!ctx.quotes)root.querySelectorAll('a[href*="/app/orcamentos?new"]').forEach(el=>el.remove())
-  if(!ctx.writable&&path!=='/app/configuracoes'){
+  if(!ctx.writable&&path!=='/app/configuracoes'&&!root.querySelector('#access-limit,#mc-admin')){
    root.querySelector('.app-content')?.insertAdjacentHTML('afterbegin','<p class="panel">Acesso para consulta. '+link('/app/configuracoes','Escolher ou renovar plano','text-link')+'</p>')
   }
  }

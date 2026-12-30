@@ -11,13 +11,17 @@ import {usageFor,usagePanel} from '../quotes/usage.js'
 export async function settings(ctx) {
  const org=ctx.org
  const owner=org.owner_id===ctx.session.user.id
- const [fields,tags,subscription,usage]=await Promise.all([
+ const [fields,tags,subscription,usage,admin]=await Promise.all([
   getFields(org.id),rows(scoped('tags',org.id).order('name')),
   rows(scoped('subscriptions',org.id,'plan,status,customer_limit,paid_until').single()),
-  owner?usageFor(ctx):null
+  owner?usageFor(ctx):null,rpc('is_super_admin',{})
  ])
  return {fields,tags,owner,html:heading('Configurações','Gerencie sua empresa, suas preferências e seus dados.')+
  `<div class="settings-grid">
+ ${admin?'<section class="panel settings-panel"><h2>Administração do MeuCliente</h2><a href="/app/admin" data-route class="button primary">Abrir painel administrativo</a></section>':''}
+ ${owner?`<details class="panel settings-panel"><summary>Localização da empresa</summary><form id="location-form" class="stack">
+ ${input('Cidade','city',org.city??'',{max:100})}${input('Bairro','district',org.district??'',{max:100})}${input('UF','uf',org.uf??'',{max:2})}
+ ${formError}<button class="button secondary" type="submit">Salvar localização</button></form></details>`:''}
  ${subscriptionPanel(subscription,owner,ctx.writable,usage?usagePanel(usage):'',ctx.query.has('planos'))}
  ${owner?'<div class="panel settings-panel" id="team-settings"></div>':''}
  <div id="device-settings"></div>
@@ -91,6 +95,11 @@ async function exportCustomers(org) {
  setTimeout(()=>URL.revokeObjectURL(url),1500)
 }
 export function bindSettings(ctx,{fields,tags,owner}) {
+ if(owner)bindForm(document.querySelector('#location-form'),async data=>{
+  await rpc('set_business_location',{org:ctx.org.id,city:data.get('city').trim(),district:data.get('district').trim(),uf:data.get('uf').trim().toUpperCase()})
+  await ctx.refresh()
+  toast('Localização atualizada.')
+ })
  bindInstall()
  const devices=document.querySelector('#device-settings')
  import('./devices.js').then(m=>{if(devices.isConnected)return m.bindDevices(ctx)}).catch(()=>{devices.textContent='Recarregue a página para consultar os dispositivos.'})
@@ -151,6 +160,24 @@ export function bindSettings(ctx,{fields,tags,owner}) {
   toast('Conta excluída.')
   ctx.go('/')
  },true)
+}
+
+export async function restricted(ctx,state){
+ const owner=ctx.org.owner_id===ctx.session.user.id
+ const sub=await rows(scoped('subscriptions',ctx.org.id,'plan').single())
+ const plan=plans.find(p=>p.id===sub.plan)??plans[0]
+ const titles={blocked:'Acesso bloqueado',cancelled:'Assinatura cancelada',scheduled:'Exclusão agendada',deleted:'Empresa desativada'}
+ const warning=state.delete_at?'Data prevista para revisão da exclusão em '+new Date(state.delete_at).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})+'. ':''
+ return {html:`<section class="panel stack" id="access-limit"><h1>${titles[state.status]}</h1>
+ <p>${warning}Seus dados estão preservados. ${owner?'Baixe seus clientes antes da exclusão.':'Procure o responsável pela empresa.'}</p>
+ <strong>${plan.name} · ${price(plan)}/mês</strong>
+ ${owner?`<div class="actions">${state.status==='deleted'?'':`<button class="button primary" data-checkout="${plan.id}">Pagar com Pix</button>`}
+ <button class="button secondary" id="export-data">Exportar clientes em CSV</button></div>`:''}
+ <a class="text-link" href="mailto:arthurggmaxx@gmail.com">Falar com o suporte</a></section>`,bind(){
+  if(!owner)return
+  bindCheckout(ctx)
+  document.querySelector('#export-data').onclick=()=>exportCustomers(ctx.org.id).catch(err=>toast(err.message))
+ }}
 }
 
 // Uma chave por confirmação. Repetir a tentativa mantém a mesma intenção de pagamento.
