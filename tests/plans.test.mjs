@@ -202,4 +202,75 @@ test('Planos e permissões de equipe em PostgreSQL isolado',async t=>{
   }
  })
 
+ for(const [plan,maxQuotes,maxLinks,maxPhotos] of [['individual',30,10,3],['professional',100,50,5],['business',null,null,5]]){
+  await t.test(plan+' | criação, reenvio, limites e privacidade',async()=>{
+   await act(null)
+   await db.exec('begin')
+   try{
+    await change(plan)
+    await act(owner)
+    const usage=()=>value('select quote_usage($1)',[org])
+    const status=await usage()
+    assert.deepEqual([status.quoteLimit,status.linkLimit,status.photoLimit,status.costs],[maxQuotes,maxLinks,maxPhotos,plan!=='individual'])
+    await act(other)
+    assert.equal(await usage(),null)
+    await act(null)
+    const cmd=(action,p)=>value('select quote_command($1,$2,$3,$4)',[action,org,owner,JSON.stringify(p)])
+    const id=crypto.randomUUID()
+    const costs={labor:350}
+    const draft=(id,n=0,revision=0)=>({
+     id,revision,files:Array.from({length:n},(_,slot)=>({slot,data:'AQ=='})),
+     doc:{client:{name:'QA'},issued:'2026-01-01',valid:'2099-01-01',money:{total:2500},
+      photos:Array.from({length:n},(_,slot)=>({slot,digest:String(slot),show:true}))}
+    })
+    assert.equal((await cmd('save',draft(id,maxPhotos+1))).error,'quota_photos')
+    if(plan==='individual')assert.equal((await cmd('save',{...draft(id),costs})).error,'quota_costs')
+    const first=draft(id,maxPhotos)
+    if(plan!=='individual')first.costs=costs
+    assert.equal((await cmd('save',first)).revision,1)
+    assert.equal((await cmd('save',first)).revision,1)
+    assert.deepEqual((await cmd('get',{id})).costs,first.costs)
+    if(plan==='professional'){
+     await change('individual')
+     const old=await cmd('get',{id})
+     assert.equal(old.costs,undefined)
+     assert.equal(Object.keys(old.files).length,5)
+     const swap=draft(id,5,1)
+     swap.doc.photos[4].digest='new'
+     assert.equal((await cmd('save',swap)).error,'quota_photos')
+     assert.equal((await cmd('save',draft(id,5,1))).revision,2)
+     await change(plan)
+     assert.deepEqual((await cmd('get',{id})).costs,costs)
+    }
+    let revision=(await cmd('get',{id})).revision
+    assert.equal((await cmd('issue',{id,revision})).state,'pending')
+    revision++
+    const share=()=>cmd('share',{id,revision,hash:crypto.randomUUID()})
+    const times=maxLinks??51
+    for(let i=0;i<times;i++){
+     assert.equal((await share()).revision,revision+1)
+     revision++
+    }
+    if(maxLinks)assert.equal((await share()).error,'quota_links')
+    for(let i=0;i<2;i++)assert.equal((await cmd('get',{id})).revision,revision)
+    const total=maxQuotes??101
+    let last
+    for(let i=1;i<total;i++){
+     last=crypto.randomUUID()
+     assert.equal((await cmd('save',draft(last))).revision,1)
+    }
+    if(maxQuotes)assert.equal((await cmd('save',draft(crypto.randomUUID()))).error,'quota_quotes')
+    assert.equal((await cmd('save',draft(last,0,1))).revision,2)
+    assert.equal((await cmd('save',{...draft(crypto.randomUUID()),source:id})).version,2)
+    await act(owner)
+    assert.deepEqual([(await usage()).quotes,(await usage()).links],[total,times])
+    await act(null)
+    await sql("update quotes set created_at=date_trunc('month',now() at time zone 'America/Sao_Paulo') at time zone 'America/Sao_Paulo' - interval '1 second' where id=$1",[last])
+    await act(owner)
+    assert.equal((await usage()).quotes,total-1)
+   }finally{
+    await db.exec('rollback')
+   }
+  })
+ }
 })

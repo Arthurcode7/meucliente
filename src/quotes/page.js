@@ -4,6 +4,7 @@ import {supabase,rows,scoped,rpc} from '../services/supabase.js'
 import {states,brl,startCopy,fresh} from './model.js'
 import {btn,request,documentView,listen,pdfAction,documents,shareFile,when} from './view.js'
 import {pending,restore,recoveryKey} from './sync.js'
+import {usageFor,usagePanel,fullQuotes,fullLinks} from './usage.js'
 
 const owner=ctx=>ctx.org.owner_id===ctx.session.user.id
 // Ao retornar do WhatsApp, atualizar somente a consulta ainda aberta.
@@ -42,7 +43,8 @@ async function index(ctx){
  const f=Object.fromEntries(ctx.query)
  const offset=Math.max(0,Number(f.offset)||0),term=history.state?.quoteSearch||''
  const [data,local]=await Promise.all([api(ctx,'list',{offset,term,status:f.status||undefined,archive:f.archive||'no',customer:f.customer||undefined}),ctx.quotes?pending(ctx):[]])
- return wrap(heading('Orçamentos','',ctx.quotes?link(path+'?new=1'+(f.customer?'&customer='+encodeURIComponent(f.customer):''),'Novo orçamento','button primary','plus'):'')+
+ return wrap(heading('Orçamentos','',ctx.quotes&&!fullQuotes(ctx.usage)?link(path+'?new=1'+(f.customer?'&customer='+encodeURIComponent(f.customer):''),'Novo orçamento','button primary','plus'):'')+
+ usagePanel(ctx.usage)+
  local.map(id=>link(path+'?resume='+encodeURIComponent(id),'Recuperar alterações locais · '+e(id.slice(0,8)),'button secondary')).join('')+
  `<form id="q-search" class="actions">
  ${input('Buscar','term',term,{placeholder:'Cliente, serviço ou número'})}
@@ -65,14 +67,22 @@ async function index(ctx){
  })
 }
 const actions={notify:'Envio solicitado',save:'Rascunho salvo',issue:'Emitido',approve:'Aprovado',refuse:'Recusado',share:'Link gerado',revoke:'Link revogado',cancel:'Cancelado',archive:'Arquivamento alterado',superseded:'Substituído'}
-export function share(ctx,q,presencial=false){
+// O segredo fica apenas na memória desta aba enquanto o contexto da empresa existir.
+const links=new WeakMap()
+export async function share(ctx,q,presencial=false,reuse=false){
+ if(!reuse){
+  if(!links.has(ctx.org))links.set(ctx.org,new Map())
+  const {id,expires,token,canMail}=q
+  links.get(ctx.org).set(id,{expires,token,canMail})
+  await ctx.reload()
+ }
  const url=location.origin+'/proposta#'+q.token
  const greeting=q.doc.client.name.trim().split(/\s+/)[0]
  const invitation=q.state==='pending'?'Confira os detalhes e aprove ou recuse pelo link':'Consulte sua cópia pelo link'
  const msg=encodeURIComponent(`Olá, ${greeting}! Seu orçamento ${q.number} está pronto.\n\nValor total: ${brl(q.total)}.\n${invitation}:\n${url}\n\nAtenciosamente, ${q.doc.company.name}.`)
  let number=''
  try{number=phone(q.doc.client.whats||q.doc.client.phone)?.slice(1)||''}catch{number=''}
- const dialog=popup('Compartilhar orçamento',`<div class="stack"><p>Quem tiver o link poderá ler e, se pendente, decidir. O link anterior foi revogado. Expira em ${when(q.expires)} ou no vencimento da proposta pendente.</p>
+ const dialog=popup('Compartilhar orçamento',`<div class="stack"><p>Quem tiver o link poderá ler e, se pendente, decidir. ${reuse?'Reenviar este link não consome a cota.':'Qualquer link anterior foi revogado.'} Expira em ${when(q.expires)} ou no vencimento da proposta pendente.</p>
  <label>Link individual<input readonly value="${url}"></label><div class="actions">${btn('copy','Copiar link',true)}
  <a class="button secondary" rel="noopener noreferrer" target="_blank" href="https://wa.me/${number}?text=${msg}">WhatsApp</a>
  <a class="button secondary" href="mailto:${encodeURIComponent(q.doc.client.email||'')}?subject=Orçamento&body=${msg}">Abrir e-mail</a>
@@ -102,18 +112,21 @@ function detail(ctx,q){
  const active=!q.archived
  const canShare=active&&ctx.links&&['pending','approved'].includes(q.state)
  const hasLink=canShare&&q.expires&&Date.parse(q.expires)>Date.now()
- const controls=`${canShare&&q.state==='pending'?btn('local','Assinar presencialmente',true,'pen-line'):''}
+ const saved=links.get(ctx.org)?.get(q.id)
+ const reuse=hasLink&&saved?.expires===q.expires
+ const controls=`${canShare&&(reuse||!fullLinks(ctx.usage))&&q.state==='pending'?btn('local','Assinar presencialmente',true,'pen-line'):''}
  ${documents}
- ${canShare?btn('share',hasLink?'Gerar novo link':q.state==='pending'?'Gerar link de aprovação':'Link do cliente',false,'share-2') :''}
+ ${reuse?btn('reuse','Compartilhar link existente',false,'share-2'):''}
+ ${canShare&&!fullLinks(ctx.usage)?btn('share',hasLink?'Gerar novo link':q.state==='pending'?'Gerar link de aprovação':'Link do cliente',false,'share-2') :''}
  ${q.state==='pending'?btn('refresh','Atualizar situação',false):''}
  ${q.expires&&(owner(ctx)||ctx.links)?btn('revoke','Revogar link'):''}
  ${!owner(ctx)||!ctx.writable?(q.state==='draft'&&ctx.quotes?link(url(q.id),'Editar rascunho','button secondary'):''):`
  <details><summary>Mais ações</summary><div class="actions">
  ${q.state==='draft'&&active?link(url(q.id),'Editar rascunho','button secondary'):''}
- ${btn('copy','Duplicar')}
+ ${fullQuotes(ctx.usage)?'':btn('copy','Duplicar')}
  ${q.state!=='draft'?btn('version',q.state==='approved'?'Nova versão':'Editar em nova versão'):''}
  ${['draft','pending','expired'].includes(q.state)?btn('cancel','Cancelar orçamento'):''}${btn('archive',active?'Arquivar':'Restaurar')}</div></details>`}`
- return wrap(back()+`<div class="actions">${controls}</div>${hasLink?`<p>Link gerado · expira em ${when(q.expires)}${q.state==='pending'?' ou no vencimento do orçamento':''}.</p>`:''}${documentView(q)}${q.costs&&[q.costs.materials,q.costs.labor,q.costs.other].some(Boolean)?'<details class="panel q-costs"><summary>Custos e lucro</summary><div id="q-estimate"></div></details>':''}${q.events.length?`<details class="panel"><summary>Histórico de versões</summary>${q.events.map(x=>`<p>v${x.version} · ${actions[x.action]} · ${when(x.time)}</p>`).join('')}</details>`:''}`,()=>{
+ return wrap(back()+usagePanel(ctx.usage,true)+`<div class="actions">${controls}</div>${hasLink?`<p>Link gerado · expira em ${when(q.expires)}${q.state==='pending'?' ou no vencimento do orçamento':''}.</p>`:''}${documentView(q)}${q.costs&&[q.costs.materials,q.costs.labor,q.costs.other].some(Boolean)?'<details class="panel q-costs"><summary>Custos e lucro</summary><div id="q-estimate"></div></details>':''}${q.events.length?`<details class="panel"><summary>Histórico de versões</summary>${q.events.map(x=>`<p>v${x.version} · ${actions[x.action]} · ${when(x.time)}</p>`).join('')}</details>`:''}`,()=>{
   if(q.state==='pending'&&!q.archived)watch(ctx)
   const panel=root().querySelector('.q-costs')
   if(panel)panel.ontoggle=async()=>{
@@ -123,27 +136,35 @@ function detail(ctx,q){
   }
   listen(root(),async a=>{
    if(a==='refresh')return ctx.reload()
+   if(reuse&&(a==='reuse'||a==='local'))return share(ctx,{...q,...saved},a==='local',true)
    if(a==='file')return shareFile(q)
    if(['pdf','preview','print'].includes(a))return pdfAction(a,q)
    if(['copy','version'].includes(a)){
     if(a==='version'&&!confirm('Criar uma versão sem assinaturas? A versão pendente será cancelada.'))return
     const id=crypto.randomUUID(),doc=startCopy(q.doc)
+    if(doc.photos.length>ctx.usage.photoLimit){
+     if(!confirm('Manter apenas as primeiras '+ctx.usage.photoLimit+' fotos na nova cópia? O original continuará completo.'))return
+     doc.photos=doc.photos.slice(0,ctx.usage.photoLimit)
+    }
     await api(ctx,'save',{id,doc,costs:q.costs||undefined,revision:0,customer:q.customer,source:a==='version'?q.id:undefined})
     return ctx.go(url(id))
    }
    if((!['local','share'].includes(a)||q.expires)&&!confirm('Confirmar a ação? Qualquer link anterior deixará de funcionar.'))return
    const updated=await api(ctx,a==='local'?'share':a,{id:q.id,revision:q.revision})
+   if(a==='share'||a==='local')return share(ctx,updated,a==='local')
    await ctx.reload()
-   if(a==='share'||a==='local')share(ctx,updated,a==='local')
   })
  })
 }
 export async function quotes(ctx){
  const f=Object.fromEntries(ctx.query)
  if(!owner(ctx)&&!ctx.quotes&&!ctx.links)return wrap('<p class="panel">Peça acesso aos orçamentos ao responsável da empresa.</p>')
+ ctx.usage=await usageFor(ctx)
+ if(f.new&&!f.id&&fullQuotes(ctx.usage))return index(ctx)
  if(!ctx.quotes&&!f.id)return index(ctx)
  if(!f.id&&!f.new&&!f.resume)return index(ctx)
  let q=f.id?await api(ctx,'get',{id:f.id}):null
+ if(q&&!ctx.usage.costs)delete q.costs
  if(q&&(!ctx.quotes||q.state!=='draft'||q.archived||f.view))return detail(ctx,q)
  const {editor}=await import('./editor.js')
  const secret=await recoveryKey(ctx)
@@ -162,5 +183,6 @@ export async function quotes(ctx){
   q={id:crypto.randomUUID(),doc:fresh(ctx),version:1,state:'draft',revision:0,customer:null}
   if(f.customer)assign(q,await client(ctx,f.customer))
  }
- return wrap(back()+'<div id="q-work"></div>',()=>editor(ctx,q,secret))
+ if(!ctx.usage.costs)delete q.costs
+ return wrap(back()+usagePanel(ctx.usage,true)+'<div id="q-work"></div>',()=>editor(ctx,q,secret))
 }

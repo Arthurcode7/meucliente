@@ -183,7 +183,8 @@ test.describe('Regressões do painel',()=>{
    test.skip(process.env.TEST_ACCOUNT!=='true'||process.env.ENV!=='staging'||process.env.VITE_SUPABASE_URL!=='http://127.0.0.1:54321','Somente QA local')
    await page.route('**/*',route=>['http://127.0.0.1:4173','http://127.0.0.1:54321'].includes(new URL(route.request().url()).origin)?route.continue():route.abort())
   }
-  const address='qa-'+randomUUID()+'@example.test'
+  const prefix=info.title.startsWith('Orçamentos | cadastro')?'qa-team-':'qa-'
+  const address=prefix+randomUUID()+'@example.test'
   test.info().annotations.push({type:'qa',description:address})
   await page.setViewportSize({width:360,height:800})
   await page.goto('/cadastro')
@@ -530,6 +531,9 @@ test.describe('Regressões do painel',()=>{
   const field=page.locator('dialog[open] input')
   const first=await field.inputValue()
   await page.keyboard.press('Escape')
+  await cta(page,'Compartilhar link existente')
+  expect((await field.inputValue())===first).toBe(true)
+  await page.keyboard.press('Escape')
   await cta(page,'Gerar novo link')
   const url=await field.inputValue()
   expect(first===url).toBe(false)
@@ -570,6 +574,30 @@ test.describe('Regressões do painel',()=>{
    await expect(client.locator('.q-unavailable')).toBeVisible()
   }finally{await client.close()}
  })
+ test('Individual | protege custos na tela e na API e mantém o consumo após edição',async({page,request})=>{
+  test.skip(!process.env.SUPABASE_SERVICE_ROLE_KEY,'Requer servidor local')
+  await page.goto('/app/orcamentos?new=1')
+  await expect(page.locator('#q-work')).toBeVisible()
+  await expect(page.locator('[name="costs.materials"]')).toHaveCount(0)
+  const saved=page.waitForResponse(r=>r.url().endsWith('/api/quotes')&&r.request().postDataJSON()?.a==='save')
+  await page.fill('[name="client.name"]','Cliente QA')
+  const response=await saved
+  expect(response.ok()).toBe(true)
+  const original=response.request()
+  const headers={authorization:original.headers().authorization}
+  const body={...original.postDataJSON(),revision:(await response.json()).revision}
+  const costs={materials:'10',labor:'',other:'',rate:'20',mode:'margin'}
+  const denied=await request.post('/api/quotes',{headers,data:{...body,costs}})
+  expect(denied.status()).toBe(403)
+  const edited=await request.post('/api/quotes',{headers,data:{...body,doc:{...body.doc,notes:'Edição'}}})
+  expect(edited.status()).toBe(200)
+  const read=await request.post('/api/quotes',{headers,data:{a:'get',org:body.org,id:body.id}})
+  expect(read.ok()).toBe(true)
+  expect(await read.json()).not.toHaveProperty('costs')
+  await page.goto('/app/orcamentos')
+  await expect(page.getByText('1 de 30',{exact:true})).toBeVisible()
+ })
+
  test('Orçamentos | rascunho, recuperação após fechar, gestão e filtros',async({page})=>{
   test.skip(!process.env.SUPABASE_SERVICE_ROLE_KEY,'Requer função local com chave do servidor')
   page.on('dialog',d=>d.accept())

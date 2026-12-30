@@ -308,15 +308,21 @@ test('páginas públicas abrem sem o SDK e o acesso à conta carrega sob demanda
 })
 
 test('voltar durante o download da conta mantém a página pública',async({page})=>{
+ // A interceptação do Playwright precisa controlar a resposta, sem o cache do PWA.
+ await page.addInitScript(()=>{delete Navigator.prototype.serviceWorker})
  let resume
  const pending=new Promise(resolve=>{ resume=resolve })
+ const accountRequested=Promise.withResolvers()
  await page.route(/\/account(?:-[^/]+)?\.js(?:\?.*)?$/,async route=>{
+  const response=await route.fetch()
+  accountRequested.resolve()
   await pending
-  await route.continue()
+  await route.fulfill({response})
  })
  await page.goto('/')
  await page.getByRole('link',{name:'Criar conta',exact:true}).first().click()
  await expect(page.locator('.skeleton')).toBeVisible()
+ await accountRequested.promise
  await page.goBack()
  await expect(page.locator('.hero')).toBeVisible()
  const loaded=page.waitForResponse(/\/account(?:-[^/]+)?\.js(?:\?.*)?$/)
@@ -374,6 +380,12 @@ test('preços e limites mensais da comparação correspondem aos três cards',as
  await expect(table.getByRole('row').first()).toContainText('IndividualProfissionalEmpresarial')
  await expect(table.getByRole('row').nth(1).locator('td')).toHaveText(['1','3','5'])
  await expect(table.getByRole('row').nth(2).locator('td')).toHaveText(['300','750','1.500'])
+ for(const [label,values] of [
+  ['Novos orçamentos por mês',['30','100','Sem cota mensal']],
+  ['Novos links de aprovação por mês',['10','50','Sem cota mensal']],
+  ['Fotos por orçamento',['3','5','5']],
+  ['Custos e lucro',['Não','Sim','Sim']]
+ ])await expect(table.getByRole('row').filter({hasText:label}).locator('td')).toHaveText(values)
  for(const width of [320,360,768,840,1440]){
   await page.setViewportSize({width,height:800})
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)

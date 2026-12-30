@@ -6,17 +6,19 @@ import { supabase,rpc,rows,scoped,table } from '../services/supabase.js'
 import { getFields,tagChip } from './customers.js'
 import { plans } from '../config/plans.js'
 import { price,subscriptionPanel } from './plans.js'
+import {usageFor,usagePanel} from '../quotes/usage.js'
 
 export async function settings(ctx) {
  const org=ctx.org
  const owner=org.owner_id===ctx.session.user.id
- const [fields,tags,subscription]=await Promise.all([
+ const [fields,tags,subscription,usage]=await Promise.all([
   getFields(org.id),rows(scoped('tags',org.id).order('name')),
-  rows(scoped('subscriptions',org.id,'plan,status,customer_limit,paid_until').single())
+  rows(scoped('subscriptions',org.id,'plan,status,customer_limit,paid_until').single()),
+  owner?usageFor(ctx):null
  ])
  return {fields,tags,owner,html:heading('Configurações','Gerencie sua empresa, suas preferências e seus dados.')+
  `<div class="settings-grid">
- ${subscriptionPanel(subscription,owner,ctx.writable)}
+ ${subscriptionPanel(subscription,owner,ctx.writable,usage?usagePanel(usage):'',ctx.query.has('planos'))}
  ${owner?'<div class="panel settings-panel" id="team-settings"></div>':''}
  <div id="device-settings"></div>
  <section class="panel settings-panel"><h2>Empresa e perfil</h2><form id="company-form" class="stack">

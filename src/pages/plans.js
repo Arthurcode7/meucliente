@@ -1,4 +1,4 @@
-import {plans} from '../config/plans.js'
+import {plans,limits} from '../config/plans.js'
 import {icon} from '../components/ui.js'
 import '../styles/plans.css'
 
@@ -22,10 +22,13 @@ document.addEventListener('click',event=>{
 },true)
 
 function benefits(p){
+ const {quoteLimit,linkLimit,photoLimit,costs}=limits[p.id]
  return [
   p.seats===1?'1 usuário':`Até ${p.seats} usuários`,
   `${count(p.customers)} clientes ativos`,
-  'Orçamentos com PDF e assinatura',
+  quoteLimit?`${quoteLimit} orçamentos e ${linkLimit} links de aprovação por mês`:'Orçamentos e links sem cota mensal',
+  `${photoLimit} fotos por orçamento · PDF e assinatura`,
+  costs?'Cálculo de custos e lucro':'Exportação de clientes em CSV',
   p.seats>1?'Equipe com permissões individuais':'Histórico, tags e campos personalizados',
   p.links?'Funcionários autorizados podem enviar links de aprovação':'Links de aprovação pelo proprietário'
  ]
@@ -33,11 +36,15 @@ function benefits(p){
 const rows=[
  ['Usuários com o proprietário',p=>p.seats],
  ['Clientes ativos',p=>count(p.customers)],
- ['Orçamentos por mês',()=> 'Sem cota mensal'],
- ['Fotos por orçamento',()=>5],
+ ['Novos orçamentos por mês',p=>limits[p.id].quoteLimit??'Sem cota mensal'],
+ ['Novos links de aprovação por mês',p=>limits[p.id].linkLimit??'Sem cota mensal'],
+ ['Fotos por orçamento',p=>limits[p.id].photoLimit],
+ ['Histórico e painel básico',()=> 'Sim'],
  ['Atendimentos, tags e campos personalizados',()=> 'Sim'],
- ['PDF, assinatura e exportação CSV',()=> 'Sim'],
- ['Custos e lucro',()=> 'Sim'],
+ ['PDF e assinatura manuscrita',()=> 'Sim'],
+ ['Exportação CSV pelo proprietário',()=> 'Sim'],
+ ['Custos e lucro',p=>limits[p.id].costs?'Sim':'Não'],
+ ['Login, recuperação de senha e sessões',()=> 'Sim'],
  ['Permissões de equipe',p=>p.seats>1?'Sim':'Não'],
  ['Quem gera links de aprovação',p=>p.links?'Proprietário e equipe autorizada':'Proprietário']
 ]
@@ -58,7 +65,7 @@ export function pricing(){
  </div></section>`
 }
 
-export function subscriptionPanel(subscription,owner,writable){
+export function subscriptionPanel(subscription,owner,writable,usage='',expand=false){
  const current=plans.find(p=>p.id===subscription?.plan)
  const choice=selectedPlan()
  const paid=subscription?.status==='active'&&writable
@@ -68,7 +75,8 @@ export function subscriptionPanel(subscription,owner,writable){
  return `<section class="panel settings-panel plan-settings" id="plans">
  <div class="inline-heading"><h2>Assinatura</h2><span class="pill">${status}</span></div>
  ${writable?`<p><strong>${current?.name||'Contrato anterior'}</strong> · ${count(subscription.customer_limit)} clientes ativos${until?' · Até '+until+' (Brasília)':''}</p>`:'<p>Seus dados continuam disponíveis para consulta. '+(owner?'Escolha um plano e confirme o Pix para habilitar novos registros.':'Fale com o responsável pela empresa para ativar o acesso.')+'</p>'}
- ${!owner?'':`<details class="plan-picker" ${choice||!writable?'open':''}>
+ ${usage}
+ ${!owner?'':`<details class="plan-picker" ${choice||!writable||expand?'open':''}>
  <summary>${paid?'Gerenciar plano':'Escolher plano'}</summary>
  <div class="stack"><p>O Pix paga um mês. A renovação é manual, sem débito automático.${paid?' Para mudar de plano, aguarde o fim do período contratado.':''}</p>
  <div class="plan-options">${plans.map(p=>{
@@ -80,7 +88,7 @@ export function subscriptionPanel(subscription,owner,writable){
    ${active?'<span class="pill">Plano atual</span>':marked?'<span class="pill">Selecionado</span>':''}
    <strong>${price(p)}/mês</strong>
    <p>${benefits(p).slice(0,2).join(' · ')}</p>
-   <p>${benefits(p).at(-1)}</p>
+   <p>${benefits(p).slice(2).join(' · ')}</p>
    ${available?`<button class="button ${marked?'primary':'secondary'}" type="button" data-checkout="${p.id}">${active&&paid?'Renovar':'Contratar'} ${p.name}</button>`:''}
   </article>`
  }).join('')}</div>
