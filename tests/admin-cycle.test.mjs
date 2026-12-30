@@ -38,6 +38,19 @@ test('Administração e ciclo de cobrança isolados',async t=>{
   await db.exec('reset role;set role anon')
   await assert.rejects(run('block'),denied)
  })
+ await t.test('cortesia aplica plano e dias juntos, sem criar Pix',async()=>{
+  await login(admin)
+  for(const plan of ['individual','professional','business']){
+   const result=await run('extend',{plan,days:3})
+   assert.equal(result.plan,plan)
+   assert.equal(result.status,'manual')
+  }
+  await assert.rejects(run('extend',{plan:'individual',days:0}),/3650/)
+  await assert.rejects(run('extend',{plan:'inexistente',days:3}),/inválido/)
+  await login()
+  assert.equal(await val('select count(*)::int from pix_payments where organization_id=$1',org),0)
+  assert.equal(await val("select count(*)::int from admin_audit where organization_id=$1 and action='extend' and (after_state->>'due')::timestamptz=(before_state->>'due')::timestamptz+interval '3 days'",org),2)
+ })
  await t.test('liberação, extensão, mudança de plano e notas ficam auditadas',async()=>{
   await login(admin)
   assert.equal((await run('release',{plan:'professional'})).status,'manual')
