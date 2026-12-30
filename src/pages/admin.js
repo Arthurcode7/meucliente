@@ -9,7 +9,7 @@ const sections={dashboard:'Visão geral',companies:'Oficinas',payments:'Pagament
 const paths={dashboard:'',companies:'/oficinas',payments:'/pagamentos',alerts:'/alertas',audit:'/auditoria'}
 const states={test:'Em teste',paid:'Pago',manual:'Liberado manualmente',pending:'Pendente',grace:'Em tolerância',blocked:'Bloqueada',cancelled:'Cancelada',scheduled:'Exclusão agendada',deleted:'Excluída logicamente'}
 const paymentStates={paid:'Pago',pending:'Pendente',expired:'Expirado',cancelled:'Recusado ou cancelado',refunded:'Estornado'}
-const labels={note:'Salvar observação',extend:'Liberar dias sem cobrança',release:'Liberar acesso por um mês',block:'Bloquear oficina',unblock:'Desbloquear oficina',plan:'Mudar plano',cancel:'Cancelar assinatura',schedule:'Agendar exclusão',unschedule:'Cancelar exclusão agendada',delete:'Confirmar exclusão lógica',restore:'Restaurar oficina'}
+const labels={note:'Salvar observação',extend:'Liberar acesso',release:'Liberação mensal anterior',block:'Bloquear oficina',unblock:'Desbloquear oficina',plan:'Mudar plano',cancel:'Cancelar assinatura',schedule:'Agendar exclusão',unschedule:'Cancelar exclusão agendada',delete:'Confirmar exclusão lógica',restore:'Restaurar oficina'}
 const planOptions=plans.map(p=>[p.id,p.name])
 const plan=id=>plans.find(p=>p.id===id)?.name??(id==='basic'?'Individual (anterior)':'—')
 const brl=c=>c==null?'—':money(c/100)
@@ -92,12 +92,12 @@ function detail(d,own){
  const contacts=`<div class="actions">
  ${digits?`<a class="button secondary" href="https://wa.me/${digits}" rel="noopener noreferrer" target="_blank">WhatsApp</a>`:''}
  ${c.email?`<a class="button secondary" href="mailto:${encodeURIComponent(c.email)}">Enviar e-mail</a>`:''}</div>`
- const actions=c.status==='deleted'?cmd('restore'):cmd('extend')+cmd('release')+(c.status==='test'?'':cmd('plan'))+
+ const actions=c.status==='deleted'?cmd('restore'):cmd('extend')+(c.status==='test'?'':cmd('plan'))+
   (c.status==='blocked'?cmd('unblock'):own||c.status==='scheduled'?'':cmd('block',true))+
   (own||c.status==='cancelled'?'':cmd('cancel',true))+
   (c.status==='scheduled'?cmd('unschedule')+(!own&&Date.parse(c.delete_at)<=Date.now()?cmd('delete',true):''):own?'':cmd('schedule',true))
  return panel('Ficha da oficina',tag(c.status)+facts(fields(c))+contacts)+
- panel('Gerenciar assinatura',(c.status==='test'?'<p>Para mudar o plano desta conta de teste, escolha o plano ao liberar o acesso por um mês.</p>':'')+`<div class="actions">${actions}</div>`)+
+ panel('Gerenciar assinatura',`<div class="actions">${actions}</div>`)+
  panel('Observação interna',`<p class="prewrap">${e(d.note||'Nenhuma observação registrada.')}</p>${button('Editar observação','button secondary','','data-action="note"')}`)+
  panel('Uso acumulado',facts([['Clientes cadastrados',d.customers_total],['Orçamentos criados',d.quotes_total],['Links gerados',d.links_total],['Última atividade',day(d.last_activity,true)]]))+
  panel('Equipe',table(['Pessoa','Permissões'],(d.members||[]).map(m=>[compact(e(m.name),m.email),m.role==='owner'?'Proprietário':['Consulta',m.crm&&'Clientes e atendimentos',m.quotes&&'Orçamentos',m.links&&'Links'].filter(Boolean).join(' · ')])))+
@@ -106,8 +106,8 @@ function detail(d,own){
 function confirm(ctx,d,action){
  const c=d.company
  const days=['extend','schedule'].includes(action)
- const change=['plan','release'].includes(action)
- const explanation={release:'Libera acesso manual sem confirmar recebimento nem alterar o Pix. Remove bloqueios e agendamentos de exclusão.',extend:'Os dias são somados ao prazo restante ou começam agora, sem registrar pagamento. A liberação remove bloqueios e agendamentos de exclusão. Após o vencimento, há 3 dias de tolerância.',delete:'A oficina ficará inativa. Os dados serão preservados.',cancel:'O acesso será cancelado e os dados serão mantidos.',schedule:'Bloqueia o acesso agora. A exclusão lógica ainda exigirá confirmação.',plan:'A mudança não registra recebimento.',unblock:'Se o prazo já acabou, use Liberar dias sem cobrança para conceder novos dias.'}
+ const change=['plan','extend'].includes(action)
+ const explanation={extend:'Sem cobrança. O plano escolhido vale imediatamente. Os dias são somados ao prazo restante ou começam agora. A liberação remove bloqueios e agendamentos de exclusão. Após o vencimento, há 3 dias de tolerância.',delete:'A oficina ficará inativa. Os dados serão preservados.',cancel:'O acesso será cancelado e os dados serão mantidos.',schedule:'Bloqueia o acesso agora. A exclusão lógica ainda exigirá confirmação.',plan:'A mudança não registra recebimento.',unblock:'Se o prazo já acabou, use Liberar acesso para conceder novos dias.'}
  const form=`<form class="stack" autocomplete="off"><p><strong>${e(c.name)}</strong> · ${e(plan(c.plan))} · ${e(states[c.status])}</p>
  ${explanation[action]?'<p>'+explanation[action]+'</p>':''}
  ${change?select('Plano','plan',planOptions,c.plan==='basic'?'individual':c.plan,true):''}
@@ -125,7 +125,7 @@ function confirm(ctx,d,action){
   if(action!=='note'&&!payload.reason.trim())throw Error('Informe um motivo.')
   const result=await rpc('admin_action',{org:c.id,action,payload})
   closePopup()
-  toast(action==='extend'?'Novo vencimento em '+day(result.due,true):'Alteração registrada.')
+  toast(action==='extend'?plan(result.plan)+' até '+day(result.due,true):'Alteração registrada.')
   await ctx.reload()
  })
  if(action==='extend'){

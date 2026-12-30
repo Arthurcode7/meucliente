@@ -10,7 +10,7 @@ Entre com a conta responsável e abra Configurações → Abrir painel administr
 
 ## Cobrança e retenção
 
-O painel contabiliza recebimentos pela ativação confirmada em produção, descontando registros revertidos. O MRR considera os planos com cobertura paga vigente. Acesso manual concede um mês e requer motivo. Não quita um Pix. As datas comerciais dos relatórios usam São Paulo.
+O painel contabiliza recebimentos pela ativação confirmada em produção, descontando registros revertidos. O MRR considera os planos com cobertura paga vigente. Em Liberar acesso, escolha o plano e de 1 a 3.650 dias, informe o motivo e confirme. O plano muda imediatamente e os dias são somados ao prazo restante. Não quita um Pix. As datas comerciais dos relatórios usam São Paulo.
 
 O banco calcula o estado a cada consulta, sem cron. Após três dias de tolerância começa o bloqueio. Depois de 30 dias bloqueada a empresa entra em revisão por mais sete dias. A auditoria materializa transições ao consultar o dashboard ou a auditoria e antes das operações e pagamentos. A oficina recebe aviso no aplicativo e o proprietário pode exportar os clientes em CSV. Os links públicos já enviados seguem suas próprias regras de validade.
 
